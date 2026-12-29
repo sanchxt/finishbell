@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finishbell-progress"
+version = "1.0.0"
+description = "Shows training runs and other long Python work in Finishbell, the island for Windows"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dependencies = []
+
+[tool.setuptools]
+packages = ["finishbell"]

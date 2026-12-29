@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <AssemblyName>Finishbell</AssemblyName>
+    <RootNamespace>Finishbell</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\finishbell.ico</ApplicationIcon>
+    <SelfContained>true</SelfContained>
+    <!-- Always-on app: prefer a small, steady footprint over throughput. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AutoreleasePoolSupport>false</AutoreleasePoolSupport>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>none</DebugType>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The web folder that holds the newest update.json and FinishbellSetup.exe, and the public half of the key they are signed with. "./release.sh setup" fills in both. -->
+    <AssemblyMetadata Include="UpdateUrl" Value="https://github.com/sanchxt/finishbell/releases/latest/download/" />
+    <AssemblyMetadata Include="UpdateKey" Value="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtXGl33jUD3ITBnuwKLzcV1UzV0eLTUHya8LptmhGAZM+LmOhHb6msZTsEotBJFhXZY6htSik0PdURvre+os6Zg==" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct2D1" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.DirectComposition" Version="3.9.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" ExcludeAssets="buildTransitive" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Only the plain control: the package's own targets would add WPF and Windows Forms. -->
+    <Reference Include="Microsoft.Web.WebView2.Core"><HintPath>$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll</HintPath></Reference>
+    <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Settings\index.html" LogicalName="settings.html" WithCulture="false" />
+    <EmbeddedResource Include="Settings\live.html" LogicalName="live.html" WithCulture="false" />
+    <EmbeddedResource Include="Render\island.vs.cso" LogicalName="island.vs" WithCulture="false" />
+    <EmbeddedResource Include="Render\island.ps.cso" LogicalName="island.ps" WithCulture="false" />
+  </ItemGroup>
+</Project>

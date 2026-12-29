@@ -1,0 +1,20 @@
+"""Typing an answer into a question. The keys go straight to the text field, so nobody's keyboard is taken; what a real click does to the focus is not covered here."""
+import threading
+from mw import *
+R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".scratch"); ok = lambda n, v, x="": print(("PASS " if v else "FAIL ") + n, "" if v else x, flush=True); T = lambda **k: call("POST", "/v1/test", k)
+u.PostMessageW.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]; u.GetForegroundWindow.restype = ctypes.c_void_p
+o = lambda *l: [{"label": x, "description": "What " + x + " means"} for x in l]; Q = [{"question": "How should the output look, and who is going to read it?", "header": "Look", "multiSelect": False, "options": o("Summary", "Detailed", "Table")}, {"question": "Which sections?", "header": "Parts", "multiSelect": True, "options": o("Start", "End")}]
+def ask(qs, sid="typ-1-session"):
+    out = {}; t = threading.Thread(target=lambda: out.update(r=hook("claude", {"hook_event_name": "PermissionRequest", "session_id": sid, "cwd": r"D:\work\shop", "tool_name": "AskUserQuestion", "tool_input": {"questions": qs}}, 60)), daemon=True); t.start(); time.sleep(2); return out, t
+ids = lambda: [h["id"] for h in state()["hits"]]; box = lambda: T(typebox=1); fg = u.GetForegroundWindow()
+out, t = ask(Q); ok("there is a way to type", "type" in ids(), ids()); shot(R + "/type0.png"); T(press="type"); time.sleep(1); b = box(); r = wintypes.RECT(); u.GetWindowRect(ctypes.c_void_p(b["window"]), ctypes.byref(r)); h = next(x for x in state()["hits"] if x["id"] == "typebox"); s = state(); sc = s["scale"]
+ok("a text field lies on the card", b["shown"] and abs((r.left + r.right) / 2 - s["canvas"][0] - h["x"] * sc) < 3 and abs((r.top + r.bottom) / 2 - s["canvas"][1] - h["y"] * sc) < 3, (b, r.left, r.top, h))
+key = lambda c: u.PostMessageW(b["edit"], 0x102, ord(c), 0); [key(c) for c in "Zwölf Zeilen, für 日本 🙂".encode("utf-16-le").decode("utf-16-le") if ord(c) < 65536]; time.sleep(.4); shot(R + "/type1.png")
+u.PostMessageW(b["edit"], 0x100, 0x1B, 0); time.sleep(1); ok("Esc goes back to the choices, the question stays", not box()["shown"] and state()["requests"] == 1 and "opt0:0" in ids()); T(press="type"); time.sleep(1); T(typed=" bitte"); time.sleep(1.5)
+ok("on to the next question", "opt1:0" in ids() and not box()["shown"], ids()); T(press="opt1:1"); T(press="type"); time.sleep(1); T(press="typesend"); time.sleep(.3); ok("nothing typed: nothing sent", state()["requests"] == 1); T(typed="A short list"); t.join(5)
+a = (((out.get("r") or {}).get("hookSpecificOutput") or {}).get("decision") or {}); ok("Claude gets what was typed", a.get("behavior") == "allow" and a["updatedInput"]["answers"] == {Q[0]["question"]: "Zwölf Zeilen, für 日本  bitte", Q[1]["question"]: "End, A short list"} and a["updatedInput"]["questions"] == Q, a); time.sleep(.6); ok("the field is gone", not box()["shown"])
+out, t = ask(Q[:1]); T(press="type"); time.sleep(1); T(press="opt0:2"); t.join(4); ok("a choice still counts while typing", out["r"]["hookSpecificOutput"]["decision"]["updatedInput"]["answers"] == {Q[0]["question"]: "Table"}, out)
+call("POST", "/v1/settings", {"waitSeconds": 5}); out, t = ask(Q[:1]); T(press="type"); time.sleep(5.5); ok("no time limit cuts in while typing", state()["requests"] == 1 and box()["shown"]); hook("claude", {"hook_event_name": "PostToolUse", "session_id": "typ-1-session", "tool_name": "AskUserQuestion"}); t.join(3); time.sleep(.6); ok("answered in Claude: field and card go", state()["requests"] == 0 and not box()["shown"])
+call("POST", "/v1/settings", {"waitSeconds": 120}); ok("the keyboard never moved in this test", u.GetForegroundWindow() == fg or u.GetForegroundWindow() not in (b["window"], state()["input"])); hook("claude", {"hook_event_name": "SessionEnd", "session_id": "typ-1-session"})
+from PIL import Image
+S = Image.new("RGB", (1280, 560)); [S.paste(Image.open(f"{R}/type{i}.png"), (i * 640, 0)) for i in range(2)]; S.save(R + "/look.png")

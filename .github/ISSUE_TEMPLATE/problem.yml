@@ -1,0 +1,49 @@
+name: Something is broken
+description: It crashes, shows the wrong thing, or shows nothing at all.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for telling me. Short answers are fine.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. A picture or a short recording helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app or agent was it about?
+      placeholder: Blender 5.3, Claude Code in Windows Terminal, Spotify…
+  - type: input
+    id: version
+    attributes:
+      label: Finishbell version
+      description: In Settings > About.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R and run "winver".
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: Screens and graphics card
+      description: Only if it is about how it looks or moves.
+      placeholder: 2560×1440 at 144 Hz and 150%, RTX 3060 Ti
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of `%LOCALAPPDATA%\Finishbell\log.txt`, from around the time it happened.
+        Read them before you paste them: they can contain file names and folders. Take out what you don't want to share.
+      render: text

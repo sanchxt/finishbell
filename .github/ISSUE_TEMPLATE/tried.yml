@@ -1,0 +1,33 @@
+name: I tried it with a real app
+description: Tell me whether something that was only tested with a stand-in works for you.
+labels: [documentation]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App or agent, and its version
+      placeholder: DaVinci Resolve 20
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options: ['Yes', 'Partly', 'No']
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you see?
+      description: What the island showed, and what was missing or wrong. A picture is welcome.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Finishbell version
+      description: In Settings > About.
+      placeholder: 0.1.0
+    validations:
+      required: true

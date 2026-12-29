@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- .NET Framework 4.8 ships with Windows, so the installer itself needs nothing. -->
+    <OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>FinishbellSetup</AssemblyName><RootNamespace>FinishbellSetup</RootNamespace><AssemblyTitle>Finishbell Setup</AssemblyTitle>
+    <ApplicationIcon>..\Finishbell\Assets\finishbell.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><DebugType>none</DebugType><Platforms>AnyCPU</Platforms>
+  </PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="..\..\dist\app.zip" LogicalName="app.zip" /><Reference Include="System.IO.Compression" /><Reference Include="Microsoft.CSharp" /></ItemGroup>
+</Project>

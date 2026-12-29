@@ -1,0 +1,82 @@
+{
+  "manifest_version": 3,
+  "name": "Finishbell",
+  "version": "0.2.0",
+  "description": "Shows downloads, uploads and AI answers in the Finishbell island on this PC.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuSs6QEvdtNEFpmGnV4dYdWlPvBvHqDG2WNZEFQJ8DXRtes2JgxC9MSbQ2i3SRIKNhazP+C6R0vJQt0rW9SWQX7oQi9azOhvQ33sB78s/WqoG87VLJaNQ+2ThKpZO9QAJ85MIZT038Mxg8hjbk6uQ+iAE66qhXF9TifwYBxsT3SDA6EqbK+DU/H9ZDdl5rVuuqEM9CZIwtCOyBlZA5rRW5dPB9XglWQG8LxuPWqqobCJsAkj706EY+o36tYWLAW3YhROR/1+XoR3chnBfq2jIFCYkE0k8qAtY9wCXC9BIhG/lI1n1LqErU3SsjhjwcXPNjpT0ojHL9aTSvA8DVJQQtQIDAQAB",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "extension@finishbell.local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Finishbell",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "nativeMessaging",
+    "downloads",
+    "storage",
+    "activeTab",
+    "scripting",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://aistudio.google.com/*",
+    "https://www.perplexity.ai/*",
+    "https://grok.com/*",
+    "https://copilot.microsoft.com/*",
+    "https://chat.deepseek.com/*",
+    "https://chat.mistral.ai/*",
+    "https://chat.qwen.ai/*",
+    "https://www.kimi.com/*"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*",
+        "https://www.perplexity.ai/*",
+        "https://grok.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://chat.deepseek.com/*",
+        "https://chat.mistral.ai/*",
+        "https://chat.qwen.ai/*",
+        "https://www.kimi.com/*"
+      ],
+      "js": [
+        "answers.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

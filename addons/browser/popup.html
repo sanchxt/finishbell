@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Finishbell</title>
+<style>
+  :root { color-scheme: dark } body { margin: 0; width: 300px; background: #0d0d0e; color: #eee; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding: 14px } h1 { font-size: 14px; margin: 0; display: flex; align-items: center; gap: 8px } h1 i { width: 20px; height: 8px; border-radius: 4px; background: #fff }
+  p { margin: 4px 0 12px; color: #9a9aa2; font-size: 12px } .group { background: #161618; border-radius: 14px; margin-bottom: 10px; overflow: hidden } label, button.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: inherit; background: none; border: 0 }
+  .group > * + * { border-top: 1px solid #232326 !important } b { font-weight: 600; display: block } small { color: #9a9aa2; font-size: 11.5px; display: block } button.line { cursor: pointer } button.line:hover { background: #1d1d20 } button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: -2px }
+  input { appearance: none; flex: none; width: 34px; height: 20px; border-radius: 10px; background: #3a3a3f; margin: 0; position: relative; cursor: pointer; transition: background .15s } input::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 14px; border-radius: 7px; background: #ccc; transition: transform .15s } input:checked { background: #e6e6e8 } input:checked::after { transform: translateX(14px); background: #111 } .err { color: #ff8d86 }
+</style>
+<h1><i></i>Finishbell</h1><p id="state">Looking for the app…</p>
+<div class="group"><label><span><b>Downloads</b><small>With progress and time left</small></span><input type="checkbox" id="downloads"></label>
+<label><span><b>AI answers</b><small>Says when one is ready in a tab you left</small></span><input type="checkbox" id="answers"></label>
+<label><span><b>Uploads</b><small>Asks to see all sites, to notice files you send</small></span><input type="checkbox" id="uploads"></label></div>
+<div class="group" id="this"><button class="line" id="progress"><span><b>Follow the progress on this page</b><small>Any percentage or progress bar</small></span></button><button class="line" id="change"><span><b>Tell me when this page changes</b><small>While it stays open</small></span></button></div>
+<script src="popup.js"></script></html>

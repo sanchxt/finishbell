@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Finishbell</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f6f7, #0d0d0e); --card: light-dark(#ffffff, #161618); --line: light-dark(#0000000f, #ffffff12);
+  --ink: light-dark(#0b0b0c, #f5f5f7); --soft: light-dark(#6a6a70, #98989f); --faint: light-dark(#85858c, #7a7a82);
+  --fill: light-dark(#0000000d, #ffffff14); --fill2: light-dark(#0000001c, #ffffff24); --bad: light-dark(#c8362f, #ff6b66);
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 400 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; cursor: default; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 600; letter-spacing: -.02em; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+code, kbd { font: 400 12.5px/1 "Cascadia Mono", Consolas, monospace; }
+svg { display: block; }
+
+/* ---- settings ---- */
+.app { display: grid; grid-template-columns: 208px 1fr; height: 100%; }
+nav { padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; font: 600 15px "Segoe UI Variable Display", "Segoe UI"; letter-spacing: -.01em; }
+.brand i { width: 26px; height: 10px; border-radius: 5px; background: var(--ink); }
+nav button { text-align: left; padding: 8px 10px; border-radius: 9px; color: var(--soft); transition: background .18s, color .18s; }
+nav button:hover { color: var(--ink); }
+nav button[aria-current=true] { background: var(--fill); color: var(--ink); font-weight: 500; }
+.state { color: var(--faint); font-size: 12.5px; padding: 4px 0 4px 12px; white-space: nowrap; } .state.on { color: var(--ink); } .state:hover { text-decoration: underline; text-underline-offset: 3px; }
+nav .end { margin-top: auto; padding: 0 10px; color: var(--faint); font-size: 12px; }
+main { overflow-y: auto; padding: 22px 40px 48px 28px; }
+main::-webkit-scrollbar { width: 12px; } main::-webkit-scrollbar-thumb { background: var(--fill2); border: 4px solid var(--bg); border-radius: 6px; }
+section { max-width: 580px; margin: 0 auto; animation: in .45s var(--ease); }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+section > h1 { font-size: 26px; line-height: 1.15; margin-bottom: 6px; }
+section > p { color: var(--soft); margin-bottom: 22px; max-width: 52ch; }
+.group { background: var(--card); border-radius: 16px; box-shadow: 0 0 0 1px var(--line); margin-bottom: 16px; }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 20px; padding: 14px 18px; min-height: 58px; }
+.row + .row, .row + .more + .row, .more + .row { border-top: 1px solid var(--line); }
+.row.tool { grid-template-columns: 30px 1fr auto; gap: 4px 14px; }
+.row b { font-weight: 500; }
+.row small, .more { color: var(--soft); font-size: 12.5px; line-height: 1.45; }
+.row small { display: block; margin-top: 1px; }
+.row .err { color: var(--bad); }
+.row .notes { white-space: pre-line; max-height: 120px; overflow: auto; } .row .notes:empty { display: none; }
+.track { height: 4px; border-radius: 2px; background: var(--fill2); margin-top: 8px; overflow: hidden; } .track[hidden] { display: none; } .track i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transition: width .3s; }
+.both { border-top: 1px solid var(--line); }
+.row.off b, .row.off svg { color: var(--faint); }
+.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ease); }
+.more > div { overflow: hidden; }
+.more.on { grid-template-rows: 1fr; }
+.more p { padding: 0 18px 14px 62px; }
+.more .row { padding: 2px 18px 14px 62px; min-height: 0; color: var(--ink); font-size: 14px; border: 0; }
+.more .pick, .more .pick + .row { color: var(--ink); font-size: 14px; border-top: 1px solid var(--line); }
+.more .pick + .row { padding: 14px 18px; }
+.note { color: var(--faint); font-size: 12.5px; padding: 0 4px; max-width: 60ch; }
+
+.sw { width: 42px; height: 25px; border-radius: 13px; background: var(--fill2); position: relative; transition: background .25s; flex: none; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 19px; height: 19px; border-radius: 10px; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform .5s var(--spring), width .2s, background .25s; }
+.sw:active::after { width: 23px; }
+.sw[aria-checked=true] { background: var(--ink); }
+.sw[aria-checked=true]::after { transform: translateX(17px); background: var(--bg); }
+.sw[aria-checked=true]:active::after { transform: translateX(13px); }
+.sw:disabled { opacity: .35; }
+
+.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--fill); border-radius: 10px; padding: 3px; }
+.seg button { padding: 5px 13px; border-radius: 8px; color: var(--soft); font-size: 13px; z-index: 1; transition: color .2s; white-space: nowrap; }
+.seg button[aria-checked=true] { color: light-dark(#fff, #0d0d0e); }
+.seg i { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 8px; background: var(--ink); transition: transform .5s var(--spring), width .3s var(--ease); }
+input[type=range] { appearance: none; width: 170px; height: 20px; background: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--v, 0%), var(--fill2) var(--v, 0%)); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 .5px #0003, 0 1px 4px #0005; }
+.spots { position: relative; width: 148px; height: 88px; border-radius: 10px; background: var(--fill); display: grid; grid-template: 1fr 1fr / 1fr 1fr 1fr; padding: 4px; }
+.spots button { display: grid; justify-items: center; padding: 3px; border-radius: 7px; }
+.spots button:nth-of-type(n+4) { align-items: end; }
+.spots button::before { content: ""; width: 26px; height: 7px; border-radius: 4px; background: var(--faint); opacity: .55; transition: .3s var(--spring); }
+.spots button:hover::before { opacity: 1; }
+.spots button[aria-checked=true]::before { width: 36px; background: var(--ink); opacity: 1; }
+.scan { display: grid; grid-template-columns: 124px 1fr; gap: 18px; align-items: center; padding: 4px 18px 16px 62px; }
+.scan .qr { width: 124px; height: 124px; border-radius: 10px; background: #fff; }
+.scan .qr path { fill: #000; stroke: none; }
+.scan small { display: block; color: var(--soft); font-size: 12.5px; line-height: 1.45; margin: 2px 0 6px; }
+.scan b { font-weight: 500; color: var(--ink); }
+.scan button { justify-self: start; }
+.week { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: end; margin-bottom: 18px; }
+.week canvas { width: 300px; height: 375px; border-radius: 18px; box-shadow: 0 0 0 1px var(--fill2), 0 1px 2px #0002, 0 12px 32px #0003; transition: opacity .3s; }
+.week canvas.none { opacity: .35; }
+.week .acts { display: flex; gap: 8px; margin: 16px 0 10px; }
+.week small { color: var(--soft); font-size: 12.5px; line-height: 1.45; display: block; }
+.pick { display: grid; gap: 0; }
+.pick button { display: grid; grid-template-columns: 1fr 18px; text-align: left; padding: 12px 18px; }
+.pick button + button { border-top: 1px solid var(--line); }
+.pick svg { opacity: 0; transform: scale(.6); transition: .3s var(--spring); align-self: center; }
+.pick [aria-checked=true] svg { opacity: 1; transform: none; }
+kbd { display: inline-block; padding: 5px 8px; border-radius: 7px; background: var(--fill); margin-left: 4px; font: 500 12px/1 "Segoe UI Variable Text", "Segoe UI"; }
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px 13px 18px; }
+.cmd code { font-size: 13px; user-select: text; }
+.cmd code span { color: var(--faint); }
+.txt { padding: 6px 12px; border-radius: 9px; background: var(--fill); font-size: 13px; font-weight: 500; transition: background .2s; }
+.txt:hover { background: var(--fill2); }
+
+.field { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 6px; padding: 2px 6px; margin: -2px -6px; width: 100%; max-width: 260px; transition: background .2s; }
+.field:hover { background: var(--fill); } .field:focus { background: var(--fill); outline: 2px solid var(--ink); outline-offset: 0; }
+.row > .field { font-weight: 400; width: 200px; background: var(--fill); padding: 6px 10px; margin: 0; }
+.acts { display: flex; gap: 8px; } .topic { user-select: text; } .note.bad { color: var(--bad); }
+main h2 { font-size: 17px; margin: 28px 0 10px; }
+.txt:disabled { opacity: .5; }
+
+/* ---- welcome ---- */
+.hello { position: fixed; inset: 0; background: var(--bg); display: grid; grid-template-rows: 1fr auto; z-index: 5; transition: opacity .45s, visibility .45s; }
+.hello.gone { opacity: 0; visibility: hidden; }
+.page { display: none; place-content: center; justify-items: center; text-align: center; padding: 28px 40px 0; animation: in .6s var(--ease); }
+.page.on { display: grid; }
+.page h1 { font-size: 38px; line-height: 1.08; letter-spacing: -.035em; margin-bottom: 12px; }
+.page > p { color: var(--soft); font-size: 16px; max-width: 42ch; text-wrap: balance; }
+.page .group { width: 540px; text-align: left; margin: 26px 0 0; }
+.foot { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px 0 40px; }
+.go { background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; padding: 11px 26px; border-radius: 22px; transition: transform .5s var(--spring); }
+.go:hover { transform: scale(1.03); } .go:active { transform: scale(.97); }
+.stage { height: 190px; display: grid; place-items: center; margin-bottom: 26px; }
+.pill { position: relative; background: #000; color: #fff; overflow: hidden; border-radius: 34px; width: 200px; height: 38px; text-align: left; transition: width .75s var(--spring), height .75s var(--spring);
+  box-shadow: 0 0 0 1px #ffffff14, 0 22px 50px -12px light-dark(#0005, #000c), 0 4px 14px light-dark(#0002, #0008); }
+.pill[data-s="0"] { width: 214px; height: 38px; } .pill[data-s="1"] { width: 350px; height: 117px; } .pill[data-s="2"] { width: 232px; height: 38px; } .pill[data-s="3"] { width: 372px; height: 153px; }
+.s { position: absolute; top: 0; left: 50%; transform: translateX(-50%) scale(.94); opacity: 0; filter: blur(8px); transition: opacity .22s, filter .3s, transform .5s var(--ease); }
+.pill[data-s="0"] .s0, .pill[data-s="1"] .s1, .pill[data-s="2"] .s2, .pill[data-s="3"] .s3 { opacity: 1; filter: none; transform: translateX(-50%); transition-delay: .13s; }
+.s0, .s2 { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; font-size: 13px; }
+.s0 { width: 214px; } .s2 { width: 232px; padding-right: 15px; } .s2 span { color: #a1a1a6; font-variant-numeric: tabular-nums; }
+.art { border-radius: 6px; background: conic-gradient(from 210deg at 62% 38%, #20304c, #7f9ac4, #dfe7f2, #55719e, #20304c); }
+.s0 .art { width: 22px; height: 22px; }
+.bars { display: flex; gap: 2.5px; align-items: center; height: 16px; margin-right: 4px; } .bars i { width: 2.5px; border-radius: 2px; background: #b9cbe6; height: 100%; animation: bar .9s ease-in-out infinite alternate; }
+.bars i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; } .bars i:nth-child(3) { animation-duration: 1.1s; animation-delay: -.6s; } .bars i:nth-child(4) { animation-duration: .8s; animation-delay: -.2s; }
+@keyframes bar { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+.s1 { width: 350px; padding: 18px 20px; display: grid; grid-template-columns: 58px 1fr auto; gap: 2px 14px; align-items: center; }
+.s1 .art { width: 58px; height: 58px; border-radius: 13px; grid-row: span 2; } .s1 b { font-weight: 600; align-self: end; } .s1 span { color: #98989f; font-size: 13px; align-self: start; } .s1 .bars { grid-column: 3; grid-row: 1 / 3; height: 20px; }
+.s1 u { grid-column: 1 / 4; height: 5px; border-radius: 3px; background: #ffffff2b; margin-top: 14px; overflow: hidden; } .s1 u::after { content: ""; display: block; width: 42%; height: 100%; background: #fff; border-radius: 3px; }
+.ring { width: 20px; height: 20px; transform: rotate(-90deg); } .ring circle { fill: none; stroke: #ffffff2b; stroke-width: 3; } .ring circle + circle { stroke: #fff; stroke-linecap: round; stroke-dasharray: 50.3; stroke-dashoffset: 14; }
+.s3 { width: 372px; padding: 17px 18px; } .s3 b { font-weight: 600; display: flex; gap: 11px; align-items: center; } .s3 pre { font: 13px "Cascadia Mono", Consolas, monospace; background: #ffffff14; border-radius: 12px; padding: 11px 13px; margin: 13px 0 11px; }
+.s3 div { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; } .s3 div span { text-align: center; font-weight: 600; font-size: 13px; padding: 7px; border-radius: 17px; background: #ffffff24; } .s3 div span + span { background: #f2f2f2; color: #000; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media (max-height: 600px) { .stage { height: 172px; margin-bottom: 12px; } .page h1 { font-size: 32px; } .foot { padding: 16px 0 24px; } }
+</style>
+
+<div class="app" id="app" hidden>
+  <nav id="nav"><div class="brand"><i></i>Finishbell</div></nav>
+  <main id="main"></main>
+</div>
+<div class="hello gone" id="hello"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props)) if (k.startsWith("aria")) e.setAttribute(k.replace(/([A-Z])/g, "-$1").toLowerCase(), v); e.append(...kids.flat().filter((x) => x != null)); return e }
+const svg = (s, size = 22) => { const t = document.createElement("template"); t.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${s}</svg>`; return t.content.firstChild }
+const ICON = {
+  claude: Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI * 2 / 9; return `<path d="M${12 + Math.cos(a) * 2.4} ${12 + Math.sin(a) * 2.4}L${12 + Math.cos(a) * 9} ${12 + Math.sin(a) * 9}"/>` }).join(""),
+  codex: '<circle cx="12" cy="12" r="9.2"/><path d="M8 8.8 11.2 12 8 15.2M12.8 15.2h3.6"/>', kilo: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M9 7.8v8.4M15 7.8 9.4 12l5.6 4.2"/>',
+  t3: '<rect x="3" y="4.5" width="18" height="15" rx="4"/><path d="M8 9.5h8M12 9.5V15"/>', unreal: '<circle cx="12" cy="12" r="9"/><path d="M9 7.5v6a3 3 0 0 0 6 0v-6"/>', houdini: '<path d="M4 20V4M4 12c7-6 14-1 13 4a4 4 0 0 1-7.500-1.500"/>', comfyui: '<rect x="3" y="5" width="7" height="5" rx="1.500"/><rect x="14" y="14" width="7" height="5" rx="1.500"/><path d="M10 7.500h2a2 2 0 0 1 2 2v5a2 2 0 0 0 0 2"/>', blender: '<path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z"/><path d="M4 7.3l8 4.6 8-4.6M12 11.9v9.3"/>', check: '<path d="M5 12.5 10 17.5 19.5 7"/>',
+  powershell: '<rect x="2.8" y="4.5" width="18.4" height="15" rx="3.5"/><path d="M7 9.2l3.2 2.9L7 15M12.6 15.2h4.2"/>', bash: '<rect x="2.8" y="4.5" width="18.4" height="15" rx="3.5"/><path d="M10 8.6c-3-.9-3.6 2.6-1.4 3.2s1.900 3.900-1.400 3M8.700 7.600v9M12.800 15.200h4"/>',
+  cursor: '<path d="M5 4.500 19.500 10.500 13 13 10.500 19.500z"/>', antigravity: '<path d="M4 19.500C7 19 8.500 5 12 5s5 14 8 14.500c-3-1.500-5-5-8-5s-5 3.500-8 5z"/>',
+  copilot: '<rect x="3.500" y="9" width="17" height="10" rx="5"/><path d="M7.500 9V6.500a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2V9M9.500 13v2M14.500 13v2"/>', gemini: '<path d="M12 3c.8 5.200 3.800 8.200 9 9-5.200.8-8.200 3.800-9 9-.8-5.200-3.800-8.200-9-9 5.200-.8 8.200-3.800 9-9z"/>',
+  opencode: '<rect x="3" y="3" width="18" height="18" rx="5"/><rect x="8.500" y="7.500" width="7" height="9"/>', qwen: '<circle cx="12" cy="12" r="8.500"/><path d="M14.500 14.500 19.500 20"/>', droid: '<path d="M12 3v18M3 12h18M5.600 5.600l12.800 12.800M18.400 5.600 5.600 18.400"/>',
+  browser: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9.500h17M3.500 14.500h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>',
+  scene: '<rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M12.500 4.500v15M12.500 11.500H21"/>',
+}
+
+let seq = 0; const waits = new Map()
+const host = window.chrome?.webview
+host?.addEventListener("message", (e) => { const w = waits.get(e.data.id); waits.delete(e.data.id); w?.(e.data) })
+const call = (op, body) => new Promise((done) => { if (!host) return done({ ok: false }); const id = ++seq; waits.set(id, done); host.postMessage({ id, op, body: body ?? {} }) })
+let S = {}
+async function save(patch) { Object.assign(S, patch); const r = await call("settings", patch); if (r.ok) S = r.data }
+
+// ---- controls ----
+const toggle = (on, label, change, disabled) => { const b = el("button", { className: "sw", role: "switch", disabled: !!disabled, ariaLabel: label, ariaChecked: String(!!on) }); b.setAttribute("role", "switch"); b.onclick = async () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); if (await change(v) === false) b.setAttribute("aria-checked", !v) }; return b }
+const row = (title, text, control) => el("div", { className: "row" }, el("div", {}, el("b", {}, title), text ? el("small", {}, text) : null), control)
+const flag = (key, title, text) => row(title, text, toggle(S[key], title, (v) => save({ [key]: v })))
+function seg(label, options, value, change) {
+  const thumb = el("i"), box = el("div", { className: "seg", ariaLabel: label }, thumb); box.setAttribute("role", "radiogroup")
+  const place = () => { const b = $("[aria-checked=true]", box); if (b) { thumb.style.width = b.offsetWidth + "px"; thumb.style.transform = `translateX(${b.offsetLeft}px)` } }
+  for (const [v, t] of options) { const b = el("button", { ariaChecked: String(v === value) }, t); b.setAttribute("role", "radio"); b.onclick = () => { for (const x of box.querySelectorAll("button")) x.setAttribute("aria-checked", x === b); place(); change(v) }; box.append(b) }
+  new ResizeObserver(place).observe(box); return box
+}
+
+const SHELLS = [
+  ["powershell", "PowerShell", "Shows commands that take a while, by themselves", "Applies to PowerShell windows you open from now on."],
+  ["bash", "Git Bash", "Shows commands that take a while, by themselves", "Applies to Git Bash windows you open from now on."],
+]
+/* QR codes, drawn here so that the topic is never handed to a website that makes them. Bytes, error correction M, versions 1 to 10. */
+const qr = (text) => {
+  const data = new TextEncoder().encode(text), ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5], RAW = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346], ALIGN = [0, 0, 18, 22, 26, 30, 34, 22, 24, 26, 28]
+  let v = 1; const room = (v) => RAW[v] - ECC[v] * BLOCKS[v]; while (v <= 10 && data.length + (v < 10 ? 2 : 3) > room(v)) v++; if (v > 10) return null
+  const n = 17 + 4 * v, bits = [], put = (x, c) => { for (let i = c - 1; i >= 0; i--) bits.push(x >> i & 1) }; put(4, 4); put(data.length, v < 10 ? 8 : 16); data.forEach((b) => put(b, 8)); put(0, Math.min(4, room(v) * 8 - bits.length)); while (bits.length % 8) bits.push(0); for (let p = 0xec; bits.length < room(v) * 8; p ^= 0xec ^ 0x11) put(p, 8)
+  const bytes = []; for (let i = 0; i < bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8).join(""), 2))
+  const mul = (a, b) => { let r = 0; for (let i = 7; i >= 0; i--) { r = r << 1 ^ (r >> 7) * 0x11d; r ^= (b >> i & 1) * a } return r }
+  const gen = Array(ECC[v]).fill(0); gen[ECC[v] - 1] = 1; for (let i = 0, root = 1; i < ECC[v]; i++, root = mul(root, 2)) for (let j = 0; j < ECC[v]; j++) { gen[j] = mul(gen[j], root); if (j + 1 < ECC[v]) gen[j] ^= gen[j + 1] }
+  const short = BLOCKS[v] - RAW[v] % BLOCKS[v], len = Math.floor(RAW[v] / BLOCKS[v]) - ECC[v], parts = []; for (let i = 0, k = 0; i < BLOCKS[v]; i++) { const d = bytes.slice(k, k += len + (i >= short)), e = Array(ECC[v]).fill(0); for (const b of d) { const f = b ^ e.shift(); e.push(0); gen.forEach((g, j) => e[j] ^= mul(g, f)) } parts.push([d, e]) }
+  const out = []; for (let i = 0; i <= len; i++) for (const [d] of parts) if (i < d.length) out.push(d[i]); for (let i = 0; i < ECC[v]; i++) for (const [, e] of parts) out.push(e[i])
+  const m = Array.from({ length: n }, () => Array(n).fill(0)), fixed = Array.from({ length: n }, () => Array(n).fill(false)), set = (x, y, on) => { if (x >= 0 && y >= 0 && x < n && y < n) { m[y][x] = +on; fixed[y][x] = true } }
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0) }
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.max(Math.abs(x), Math.abs(y)); set(cx + x, cy + y, d !== 2 && d !== 4) }
+  const at = v === 1 ? [] : v < 7 ? [6, ALIGN[v]] : [6, ALIGN[v], n - 7]; for (const a of at) for (const b of at) if (!(a === 6 && b === 6 || a === 6 && b === n - 7 || a === n - 7 && b === 6)) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) set(a + x, b + y, Math.max(Math.abs(x), Math.abs(y)) !== 1)
+  const format = (mask) => { let r = mask; for (let i = 0; i < 10; i++) r = r << 1 ^ (r >> 9) * 0x537; const f = (mask << 10 | r) ^ 0x5412, b = (i) => f >> i & 1; for (let i = 0; i < 6; i++) set(8, i, b(i)); set(8, 7, b(6)); set(8, 8, b(7)); set(7, 8, b(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, b(i)); for (let i = 0; i < 8; i++) set(n - 1 - i, 8, b(i)); for (let i = 8; i < 15; i++) set(8, n - 15 + i, b(i)); set(8, n - 8, 1) }
+  format(0); if (v > 6) { let r = v; for (let i = 0; i < 12; i++) r = r << 1 ^ (r >> 11) * 0x1f25; const f = v << 12 | r; for (let i = 0; i < 18; i++) { const a = n - 11 + i % 3, b = Math.floor(i / 3); set(a, b, f >> i & 1); set(b, a, f >> i & 1) } }
+  let k = 0; for (let right = n - 1; right > 0; right -= 2) { if (right === 6) right = 5; for (let t = 0; t < n; t++) for (let j = 0; j < 2; j++) { const x = right - j, y = (right + 1 & 2) === 0 ? n - 1 - t : t; if (!fixed[y][x] && k < out.length * 8) { m[y][x] = out[k >> 3] >> 7 - (k & 7) & 1; k++ } } }
+  const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2]
+  const flip = (f) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fixed[y][x] && f(x, y) === 0) m[y][x] ^= 1 }
+  const ugly = () => { let s = 0, dark = 0; const line = (get) => { let run = 0, last = -1, h = 0; for (let i = 0; i < n; i++) { const c = get(i); if (c === last) run++; else { last = c; run = 1 } if (run === 5) s += 3; else if (run > 5) s++; h = (h << 1 | c) & 0x7ff; if (i >= 10 && (h === 0x5d0 || h === 0x05d)) s += 40 } }; for (let a = 0; a < n; a++) { line((i) => m[a][i]); line((i) => m[i][a]) } for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { dark += m[y][x]; if (x + 1 < n && y + 1 < n && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) s += 3 } return s + Math.floor(Math.abs(dark / n / n - .5) * 20) * 10 }
+  let best = 0, low = Infinity; MASK.forEach((f, i) => { flip(f); format(i); const s = ugly(); if (s < low) { low = s; best = i } flip(f) }); flip(MASK[best]); format(best)
+  let d = ""; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) d += `M${x + 4} ${y + 4}h1v1h-1z`
+  return { n: n + 8, d }
+}
+const code = (text) => { const q = qr(text); if (!q) return el("span"); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", `0 0 ${q.n} ${q.n}`); s.setAttribute("class", "qr"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "QR code"); s.setAttribute("shape-rendering", "crispEdges"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", q.d); s.append(p); return s }
+const TOOLS = [
+  ["claude", "Claude Code", "Terminal, VS Code and the desktop app", "Applies to sessions you start from now on."],
+  ["codex", "Codex", "Terminal, VS Code and the desktop app", "Codex asks once if you trust the new hooks. Choose “Trust all and continue”, or in the app open Settings, then Hooks."],
+  ["cursor", "Cursor", "Shows what it is doing and when it is done", "It asks for permission in its own window. If nothing shows up, restart Cursor."],
+  ["antigravity", "Antigravity", "The app, its command line and the editor", "It asks for permission in its own window. Applies to conversations you start from now on."],
+  ["copilot", "GitHub Copilot", "Its command line", "Tells you when it needs you. You answer in its terminal. Applies to sessions you start from now on."],
+  ["gemini", "Gemini CLI", "Terminal", "Tells you when it needs you. You answer in its terminal."],
+  ["opencode", "OpenCode", "Version 1 and 2", "Restart OpenCode to load it."],
+  ["qwen", "Qwen Code", "Terminal", "Applies to sessions you start from now on."],
+  ["droid", "Droid", "Factory’s command line", "Tells you when it needs you. You answer in its terminal."],
+  ["kilo", "Kilo Code", "Command line and the VS Code extension", "Restart Kilo to load it."],
+  ["blender", "Blender", "Renders you start inside Blender", "Restart Blender to load it."],
+  ["unreal", "Unreal Engine", "Movie Render Queue, with the newest frame", "In your project, switch on the plugins “Movie Render Queue” and “Python Editor Script Plugin”, then restart Unreal."],
+  ["houdini", "Houdini", "Renders from any output node", "Restart Houdini to load it."],
+  ["browser", "Browser extension", "Downloads, uploads and AI answers, for Chrome, Edge, Brave and Firefox", ""],
+  ["comfyui", "ComfyUI", "Progress and the picture while it forms", "Restart ComfyUI to load it. If you move or reinstall ComfyUI, connect it again."],
+]
+const pip = () => { const t = `pip install "${S.connections.python.file}"`, b = el("button", { className: "txt" }, "Copy"); b.onclick = () => { call("copy", { text: t }); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400) }; return el("div", { className: "cmd row" }, el("code", { title: t }, t), b) }
+function liveGroup() {
+  const more = el("div", { className: "more" + (S.phoneView ? " on" : "") }), inner = el("div", {}); let at = 0
+  const draw = () => {
+    const l = S.phoneLinks ?? [], x = l[at] ?? l[0]
+    inner.replaceChildren(...(l.length > 1 ? [row("Where from", "Tailscale also works away from home.", seg("Where from", l.map((v, i) => [i, v.name.split(",")[0]]), l.indexOf(x), (i) => { at = i; setTimeout(draw, 350) }))] : []),
+      x ? el("div", { className: "scan" }, code(x.url), el("div", {}, el("b", {}, "Point the phone’s camera at this"), el("small", {}, x.name + ". The phone has to be on the same network. Windows may ask once whether to let Finishbell through its firewall: choose private networks."), button("Copy the link", (b) => { call("copy", { text: x.url }); flash(b, "Copied") }))) : el("div", { className: "row" }, el("small", { className: "err" }, S.phoneProblem || "This PC is not on a home network right now.")),
+      el("div", { className: "row" }, el("div", {}, el("b", {}, "New link"), el("small", {}, "The old one stops working at once.")), button("Change", async () => { await save({ phoneViewKey: "new" }); draw() })),
+      el("div", { className: "row" }, el("small", {}, "Anyone on your network who has the link can see names, progress and the newest pictures. They cannot change anything. The page is not encrypted, so do not use it on a network you share with strangers.")))
+  }
+  draw(); more.append(inner); return el("div", { className: "group" }, row("Live page for my phone", "Progress, time left and the newest frame, from this PC straight to your phone.", toggle(S.phoneView, "Live page for my phone", async (v) => { await save({ phoneView: v }); draw(); more.classList.toggle("on", v) })), more)
+}
+const browserHelp = () => el("div", { className: "row" }, el("div", {}, el("small", {}, "This switch lets the extension talk to Finishbell. To add it in Chrome, Edge or Brave: open the extensions page, switch on Developer mode, choose “Load unpacked” and pick this folder. Firefox keeps it only until it is closed, from about:debugging, until a signed one is out.")), button("Open folder", () => call("folder-extension")))
+function tools(only, list = TOOLS) {
+  const g = el("div", { className: "group" })
+  const absent = []
+  for (const [id, name, where, next] of list) {
+    const c = S.connections?.[id] ?? {}; if (!c.found && !c.on) { absent.push(name); continue }
+    const sub = el("small", {}, c.found ? where : "No longer on this PC"), extra = el("div", {}, el("p", {}, next))
+    const more = el("div", { className: "more" + (c.on ? " on" : "") }, extra)
+    if (id === "browser") extra.replaceChildren(browserHelp())
+    if (id === "claude" && !only) extra.append(row("Show usage limits", "Read from Claude Code’s status line in the terminal. If you have your own, it keeps working.", toggle(c.limits, "Show usage limits", async (v) => { const r = await call("connect", { what: "claude-limits", on: v }); if (r.ok) S.connections = r.data; return r.ok })))
+    const sw = toggle(c.on, "Connect " + name, async (v) => {
+      const r = await call("connect", { what: id, on: v }); sub.className = r.ok ? "" : "err"; sub.textContent = r.ok ? where : r.data?.error ?? "Finishbell is not running."
+      if (r.ok) { S.connections = r.data; more.classList.toggle("on", v) } return r.ok
+    })
+    g.append(el("div", { className: "row tool" + (c.found ? "" : " off") }, svg(ICON[id]), el("div", {}, el("b", {}, name), sub), sw), more)
+  }
+  if (!only && list === TOOLS) g.append(el("div", { className: "row tool" }, svg(ICON.t3), el("div", {}, el("b", {}, "T3 Code and Orca"), el("small", {}, "They run your own agents, so the switches above cover them.")), el("span")))
+  if (!only && absent.length) g.append(el("div", { className: "row" }, el("div", {}, el("b", {}, list === TOOLS ? "Works with these too" : "Not found"), el("small", {}, absent.join(", ") + ". " + (absent.length > 1 ? "They appear here once they are on this PC." : "It appears here once it is on this PC."))), el("span")))
+  return g
+}
+
+// ---- small pieces ----
+const button = (text, click) => { const b = el("button", { className: "txt" }, text); b.onclick = () => click(b); return b }
+const flash = (b, text) => { const t = b.dataset.t ??= b.textContent; b.textContent = text; clearTimeout(b.w); b.w = setTimeout(() => (b.textContent = t), 1500) }
+const field = (label, value, done, props = {}) => { const i = el("input", { type: "text", className: "field", value, spellcheck: false, ariaLabel: label, ...props }); i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); if (e.key === "Escape") { i.value = value; i.blur() } }; i.onblur = () => { const v = i.value.trim(); if (v !== value && v) done(v, i); else i.value = value }; return i }
+
+/** A switch whose problem is worth a sentence, for example a missing sign-in. */
+function github() {
+  const text = "After you push: builds, tests and deployments, until they are through. Asks GitHub through your own gh program.", sub = el("small", {}, text), sw = toggle(S.github, "GitHub builds", async (v) => {
+    sw.disabled = true; const r = await call("settings", { github: v }); sw.disabled = false; sub.className = r.ok ? "" : "err"; sub.textContent = r.ok ? text : r.data?.error ?? "Finishbell is not running."; if (r.ok) S = r.data; return r.ok })
+  return el("div", { className: "row" }, el("div", {}, el("b", {}, "GitHub builds"), sub), sw)
+}
+/** What is switched on right now that leaves this PC. */
+const online = () => [S.phone && "phone notices, through " + S.phoneServer.replace(/^https?:\/\//, ""), S.github && "GitHub builds, through your own gh", S.lyrics && "song names, to find lyrics at lrclib.net", S.updateCheck && S.updates?.possible && "a daily look for a new version"].filter(Boolean)
+
+const SOUNDS = [["bell", "Bell"], ["marimba", "Marimba"], ["glass", "Glass"], ["musicbox", "Music box"], ["drop", "Drop"], ["windows", "Windows"]]
+function sounds() {
+  const inner = el("div", { inert: !S.sounds }), more = el("div", { className: "more" + (S.sounds ? " on" : "") }, inner), pick = el("div", { className: "pick", ariaLabel: "Sound" }), play = (moment) => call("sound", { name: S.sound, moment }); pick.setAttribute("role", "radiogroup")
+  for (const [id, t] of SOUNDS) { const b = el("button", { ariaChecked: String(S.sound === id) }, t, svg(ICON.check, 18)); b.setAttribute("role", "radio"); b.onclick = () => { for (const x of pick.children) x.setAttribute("aria-checked", x === b); S.sound = id; play("done"); save({ sound: id }) }; pick.append(b) }
+  inner.append(pick, row("Listen", "Each sound comes in three versions.", el("div", { className: "acts" }, [["done", "Finished"], ["ask", "Needs you"], ["failed", "Failed"]].map(([m, t]) => el("button", { className: "txt", onclick: () => play(m) }, t)))))
+  return el("div", { className: "group" }, row("Sounds", "When something finishes, fails or needs you.", toggle(S.sounds, "Sounds", (v) => { more.classList.toggle("on", v); inner.inert = !v; if (v) play("done"); return save({ sounds: v }) })), more)
+}
+
+// ---- pages ----
+const PAGES = {
+  Connections: () => {
+    const copy = el("button", { className: "txt" }, "Copy"); copy.onclick = () => { call("copy", { text: "finishbell npm run build" }); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1400) }
+    return [el("h1", {}, "Connections"), el("p", {}, "Choose what shows up in the island. Agents can also ask you for permission there."), tools(),
+      el("h2", {}, "By themselves"), tools(false, SHELLS),
+      el("div", { className: "group" }, row("Show a command after", "Shorter ones stay out of the way. So do editors, servers and anything else you use rather than wait for.", seg("Show a command after", [[10, "10 s"], [20, "20 s"], [60, "1 min"], [300, "5 min"]], S.trackAfterSeconds, (x) => save({ trackAfterSeconds: x }))),
+        flag("watchApps", "Other apps", "File copies and archives, Steam downloads, OBS recordings, video exports, and any app that shows its progress on its taskbar button."), flag("watchDownloads", "Downloads", "Large files from your browser, and models that Ollama and Hugging Face fetch."), flag("watchCloud", "Cloud folders", "Large files on their way into OneDrive, Dropbox or iCloud. Not Google Drive, which does not say when a file has arrived."), flag("watchInstalls", "Installs and updates", "Installers, Microsoft Store apps and Windows updates."),
+        flag("learnTimes", "Learn how long things take", "So work you have run before can say how much is left. Only times are kept, on this PC. Switching it off forgets them.")),
+      el("h2", {}, "Online"), el("div", { className: "group" }, github()),
+      el("div", { className: "group" }, el("div", { className: "row" }, el("div", {}, el("b", {}, "Any other command"), el("small", {}, "Put “finishbell” in front to follow it from the first second."))), el("div", { className: "cmd row" }, el("code", {}, "finishbell ", el("span", {}, "npm run build")), copy)),
+      ...(S.connections?.python?.found ? [el("div", { className: "group" }, el("div", { className: "row" }, el("div", {}, el("b", {}, "Training runs in Python"), el("small", {}, "Install this once, then add FinishbellCallback() to your trainer, or put track() around any loop."))), pip())] : []),
+      el("p", { className: "note" }, "Connecting adds a few lines to that tool’s own settings and keeps a backup. Disconnecting removes only those lines.")]
+  },
+  Island: () => {
+    const v = el("span", {}), r = el("input", { type: "range", min: 0, max: 40, value: S.offsetY, ariaLabel: "Distance from the edge" }); const paint = () => r.style.setProperty("--v", r.value / 40 * 100 + "%"); paint(); r.oninput = () => { paint(); clearTimeout(r.t); r.t = setTimeout(() => save({ offsetY: +r.value }), 60) }
+    const spots = el("div", { className: "spots" }), where = [["Top left", "top", 0], ["Top middle", "top", .5], ["Top right", "top", 1], ["Bottom left", "bottom", 0], ["Bottom middle", "bottom", .5], ["Bottom right", "bottom", 1]]; spots.setAttribute("role", "radiogroup"); spots.ariaLabel = "Position"
+    const place = () => spots.replaceChildren(...where.map(([t, e, a]) => { const b = el("button", { title: t, ariaLabel: t, onclick: async () => { await save({ edge: e, along: a }); place(); spots.children[where.findIndex((w) => w[0] === t)].focus() } }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(S.edge === e && Math.abs(S.along - a) < .01)); return b })); place()
+    const pick = el("div", { className: "group pick" }); pick.setAttribute("role", "radiogroup")
+    for (const [id, t] of [["primary", "Main display"], ["cursor", "Whichever display the mouse is on"], ...(S.displays?.length > 1 ? S.displays.filter((d) => !/main/.test(d.label)).map((d) => [d.id, d.label]) : [])]) { const b = el("button", { ariaChecked: String(S.display === id) }, t, svg(ICON.check, 18)); b.setAttribute("role", "radio"); b.onclick = () => { for (const x of pick.children) x.setAttribute("aria-checked", x === b); save({ display: id }) }; pick.append(b) }
+    return [el("h1", {}, "Island"), el("p", {}, "Where it sits and when it steps aside."),
+      el("div", { className: "group" }, row("Position", "Or hold Ctrl and drag the island anywhere along the top or bottom of a screen.", spots)), pick,
+      el("div", { className: "group" }, row("When nothing is happening", null, seg("When nothing is happening", [["sliver", "Thin line"], ["hidden", "Hidden"]], S.idle, (x) => save({ idle: x }))), row("Distance from the edge", null, r), flag("hoverOpens", "Open on hover", "Off: click it to open.")),
+      el("div", { className: "group" }, flag("hideInFullscreen", "Hide in full screen", "Stays out of games, films and presentations."), flag("hideFromCapture", "Hide from screen sharing", "You still see it. Recordings and calls do not."), flag("shelf", "File shelf", "Drop files on the island, then drag them out or paste them somewhere else. The files stay where they are."), flag("autoStart", "Start with Windows")), sounds()]
+  },
+  Scenes: () => {
+    const list = el("div", { className: "group" }), msg = el("p", { className: "note" }), say = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", !!bad) }
+    const about = "A scene remembers which windows are open and where. Browsers come back without their tabs, and closing a scene closes only what it opened."
+    const act = async (body, ok) => { const r = await call("scenes", body); if (!r.ok) { say(r.data?.error ?? "Finishbell is not running.", true); return false } if (ok) say(typeof ok === "function" ? ok(r.data) : ok); draw(r.data); return true }
+    const draw = (d) => {
+      list.replaceChildren(...(d?.names ?? []).map((n, i) => el("div", { className: "row tool" }, svg(ICON.scene), el("div", {}, field("Name of the scene", n, async (v, f) => { if (!await act({ op: "rename", name: n, to: v })) f.value = n }), el("small", {}, d.windows[i] + (d.windows[i] === 1 ? " window" : " windows"))),
+        el("div", { className: "acts" }, d.current === n ? button("Close", () => act({ op: "close" }, "Asked its windows to close.")) : button("Open", () => act({ op: "open", name: n }, "Opening " + n + "…")), button("Delete", (b) => { if (b.dataset.sure) act({ op: "delete", name: n }, n + " was deleted."); else { b.dataset.sure = 1; b.textContent = "Sure?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Delete" }, 2500) } })))),
+        ...(d?.names?.length ? [] : [el("div", { className: "row" }, el("div", {}, el("b", {}, "No scenes yet"), el("small", {}, "Arrange your windows the way you like them, then save.")))]))
+    }
+    say(about); draw({ names: [] }); call("scenes").then((r) => r.ok ? draw(r.data) : say("Finishbell is not running.", true))
+    return [el("h1", {}, "Scenes"), el("p", {}, "Bring back a whole set of windows at once: from here, from the island, or when a job is done."), list,
+      el("div", { className: "group" }, row("Save what is open now", "Every window on this desktop, on every display.", button("Save", () => act({ op: "save" }, (d) => "Saved as " + d.result + ". Click its name to change it.")))), msg]
+  },
+  Week: () => {
+    const c = el("canvas", { width: 1080, height: 1350 }), acts = el("div", { className: "acts" }), note = el("small", {}, ""), KINDS = [["renders", "Renders"], ["exports", "Video exports"], ["ai", "AI on this PC"], ["agents", "Coding agents"], ["builds", "Builds and tests"], ["transfers", "Downloads and copies"], ["other", "Everything else"]]
+    let weeks = [], at = 0; c.setAttribute("role", "img")
+    const span = (s) => s < 60 ? [[s, "s"]] : s < 3600 ? [[Math.floor(s / 60), "min"]] : s < 36000 && s % 3600 >= 60 ? [[Math.floor(s / 3600), "h"], [Math.floor(s % 3600 / 60), "min"]] : [[Math.round(s / 3600), "h"]], words = (s) => span(s).map((p) => p.join(" ")).join(" ")
+    const paint = () => {
+      const w = weeks[at] ?? {}, x = c.getContext("2d"), face = (px, weight) => { x.font = `${weight} ${px}px "Segoe UI Variable Display", "Segoe UI", sans-serif` }, total = w.total ?? 0
+      const from = new Date(w.from + "T00:00"), to = new Date(from); to.setDate(to.getDate() + 6); const day = (d, o) => d.toLocaleDateString("en-GB", o), dates = (from.getMonth() === to.getMonth() ? from.getDate() : day(from, { day: "numeric", month: "long" })) + " – " + day(to, { day: "numeric", month: "long" })
+      x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, 1080, 1350); x.textBaseline = "alphabetic"
+      // The island itself, resting at the top edge as it does on the screen.
+      face(34, 500); x.letterSpacing = "0px"; const pw = 132 + x.measureText(dates).width; x.fillStyle = "#1c1c1f"; x.beginPath(); x.roundRect(540 - pw / 2, 64, pw, 84, 42); x.fill()
+      x.lineWidth = 7; x.lineCap = "round"; x.strokeStyle = "#ffffff30"; x.beginPath(); x.arc(540 - pw / 2 + 48, 106, 18, 0, 7); x.stroke(); x.strokeStyle = "#fff"; x.beginPath(); x.arc(540 - pw / 2 + 48, 106, 18, -Math.PI / 2, Math.PI); x.stroke(); x.fillStyle = "#fff"; x.fillText(dates, 540 - pw / 2 + 90, 118)
+      face(58, 600); x.letterSpacing = "-1px"; x.fillStyle = "#98989f"; x.fillText("My PC worked", 90, 320)
+      let left = 84; for (const [n, u] of span(total)) { face(270, 600); x.letterSpacing = "-12px"; x.fillStyle = "#fff"; x.fillText(n, left, 560); left += x.measureText(n).width + 14; face(92, 600); x.letterSpacing = "-3px"; x.fillText(u, left, 560); left += x.measureText(u).width + 44 }
+      face(58, 600); x.letterSpacing = "-1px"; x.fillStyle = "#98989f"; x.fillText("while I did something else.", 90, 670)
+      const list = KINDS.map(([k, t]) => [t, w[k] ?? 0]).filter(([, s]) => s >= 60).sort((a, b) => b[1] - a[1]).slice(0, 4); let y = 1130 - (list.length - 1) * 84
+      x.letterSpacing = "0px"; for (const [t, s] of list) { x.fillStyle = "#ffffff1c"; x.fillRect(90, y - 58, 900, 2); face(42, 500); x.fillStyle = "#fff"; x.fillText(t, 90, y); x.textAlign = "right"; x.fillStyle = "#c9c9ce"; x.fillText(words(s), 990, y); x.textAlign = "left"; y += 84 }
+      const more = [w.done ? `${w.done} finished` : "", (w.away ?? 0) >= 60 ? `${words(w.away)} of it with nobody there` : ""].filter(Boolean).join("  ·  "); face(32, 400); x.fillStyle = "#7f7f87"; x.fillText(more, 90, 1282); x.textAlign = "right"; face(32, 600); x.fillStyle = "#fff"; x.fillText("Finishbell", 990, 1282); x.textAlign = "left"
+      c.setAttribute("aria-label", `My PC worked ${words(total)} while I did something else, ${dates}.` + list.map(([t, s]) => ` ${t}: ${words(s)}.`).join(""))
+      const none = total < 60; c.classList.toggle("none", none); note.textContent = none ? at ? "Nothing was counted that week." : "Nothing counted yet this week. It adds up from now on." : "Only hours are kept, per kind of work. The picture leaves this PC when you share it."
+      const send = (to) => async (b) => { b.disabled = true; const r = await call("card", { png: c.toDataURL("image/png").split(",")[1], name: "My PC in the week of " + w.from, to }); b.disabled = false; flash(b, r.ok ? to === "copy" ? "Copied" : "Saved" : "That did not work") }
+      acts.replaceChildren(...none ? [] : [button("Copy picture", send("copy")), button("Save picture", send("save"))])
+    }
+    call("week").then((r) => { weeks = r.data?.weeks ?? []; if ((weeks[0]?.total ?? 0) < 3600 && (weeks[1]?.total ?? 0) >= 3600) at = 1; if (weeks.length) { pickWeek.replaceChildren(seg("Week", [[0, "This week"], [1, "Last week"]], at, (v) => { at = v; paint() })); paint() } else note.textContent = "Finishbell is not running." })
+    const pickWeek = el("div", {})
+    return [el("h1", {}, "Your week"), el("p", {}, "How long this PC worked for you, on a picture to share."), el("div", { className: "week" }, c, el("div", {}, pickWeek, acts, note)), el("div", { className: "group" }, flag("countWeek", "Count my week", "Switching it off forgets the hours so far."))]
+  },
+  Away: () => {
+    const more = el("div", { className: "more" + (S.phone ? " on" : "") }), inner = el("div", {}), msg = el("small", {}, ""); let kind = "android"
+    const draw = () => {
+      const topic = el("code", { className: "topic" }, S.phoneTopic)
+      inner.replaceChildren(el("div", { className: "row" }, el("div", {}, el("b", {}, "Your phone"), el("small", {}, "Nothing of ours to install: notices arrive through ntfy, a free app.")), seg("Your phone", [["android", "Android"], ["iphone", "iPhone"]], kind, (x) => { kind = x; setTimeout(draw, 350) })),
+        el("div", { className: "scan" }, code(kind === "android" ? "https://play.google.com/store/apps/details?id=io.heckel.ntfy" : "https://apps.apple.com/app/ntfy/id1625396347"), el("div", {}, el("b", {}, "1. Get the ntfy app"), el("small", {}, "Scan this with the phone’s camera, or search the store for ntfy. No account needed."))),
+        el("div", { className: "scan" }, code(kind === "android" ? S.phoneServer.replace(/^https?:/, "ntfy:") + "/" + S.phoneTopic + "?display=Finishbell" + (S.phoneServer.startsWith("http:") ? "&secure=false" : "") : S.phoneServer + "/" + S.phoneTopic),
+          el("div", {}, el("b", {}, "2. Point the camera at this"), el("small", {}, kind === "android" ? "The ntfy app opens and starts listening. That is all." : "It opens your private page. In the ntfy app tap +, and enter the name shown there as the topic:"), el("small", {}, topic), button("Copy", (b) => { call("copy", { text: S.phoneTopic }); flash(b, "Copied") }))),
+        el("div", { className: "row" }, el("div", {}, el("b", {}, "3. Try it"), msg), button("Send a test", async (b) => { b.disabled = true; msg.className = ""; msg.textContent = "Sending…"; const r = await call("phone-test"); b.disabled = false; msg.className = r.ok ? "" : "err"; msg.textContent = r.ok ? "Sent. It should be on your phone." : r.data?.error ?? "Finishbell is not running." })),
+        flag("phoneNames", "Include names", "Off: “A job finished after 12m”. On: file, project and command names travel through the service too."), flag("phoneAlways", "Even when I am at the PC"),
+        flag("phoneAnswer", "Allow or deny from the phone", "The notice then shows the whole command, with buttons. Long commands can only be denied there. The command travels through the service, and anyone who can open your topic could answer, so keep the topic private or use a server of your own."),
+        row("Server", "Use your own ntfy server if you have one.", field("Server", S.phoneServer, async (v, f) => { await save({ phoneServer: v }); f.value = S.phoneServer })),
+        el("div", { className: "row" }, el("div", {}, el("b", {}, "New topic"), el("small", {}, "If someone else has seen yours. Subscribe again afterwards.")), button("Change", async () => { await save({ phoneTopic: "new" }); draw() })))
+    }
+    draw(); more.append(inner)
+    return [el("h1", {}, "Away"), el("p", {}, "For the time between starting something and coming back to it."),
+      el("div", { className: "group" }, flag("away", "While you were away", "When you are back: what finished, what failed and who is waiting for you."), row("You are away after", "Without touching the mouse or keyboard.", seg("You are away after", [[2, "2 min"], [5, "5 min"], [15, "15 min"]], S.awayMinutes, (x) => save({ awayMinutes: x })))),
+      el("div", { className: "group" }, row("Tell my phone", "When something finishes, fails or needs you while you are away.", toggle(S.phone, "Tell my phone", async (v) => { await save({ phone: v }); draw(); more.classList.toggle("on", v) })), more),
+      liveGroup(),
+      el("p", { className: "note" }, "“Tell my phone” uses the internet, and only while it is on. Notices go through ntfy.sh, an open source service. Anyone who knows your topic could read them, so keep it to yourself.")]
+  },
+  Overnight: () => [el("h1", {}, "Overnight"), el("p", {}, "For work that has to be done by the time you are back."),
+    el("div", { className: "group" }, flag("keepAwake", "Stay awake while work is running", "Commands, renders, downloads and coding agents. The screen can still turn off, and your own Sleep button always works."),
+      row("On battery", "A PC that sleeps saves its battery, and stops the work.", seg("On battery", [[0, "Sleep as usual"], [50, "Down to 50%"], [20, "Down to 20%"]], S.awakeBattery, (x) => save({ awakeBattery: x }))),
+      flag("awakeLid", "Also with the lid closed", "For laptops, only while plugged in and work is running. Leave some air around it.")),
+    el("div", { className: "group" }, flag("warnTrouble", "Warn me early", "When Windows waits to restart for an update, the battery is in use or a drive is about to be full. “Can I leave?” in the tray menu looks at once."),
+      flag("warnShutdown", "Say what is running before a shutdown", "Windows shows it and lets you choose. A restart for updates may not wait, so this cannot always stop one."),
+      flag("pickup", "Pick up after a restart", "See what was cut off, run it again, open the agent’s conversation and put your windows back. The list is encrypted and stays on this PC.")),
+    el("div", { className: "group" }, flag("watchStuck", "Notice stuck work", "A command that waits for an answer, has gone quiet or takes far longer than usual."),
+      row("Quiet means nothing happened for", "No processor, no files and no network.", seg("Quiet means nothing happened for", [[5, "5 min"], [10, "10 min"], [30, "30 min"]], S.stuckMinutes, (x) => save({ stuckMinutes: x })))),
+    el("div", { className: "group" }, flag("resumeLimits", "Go on after a usage limit", "Opens the conversation again when the limit is over and tells the agent to carry on. For Codex, OpenCode, Gemini CLI and Qwen Code in a terminal. Claude Code does this by itself.")),
+    el("p", { className: "note" }, "With this off, you can still choose it for one conversation when it stops at its limit.")],
+  Permissions: () => [el("h1", {}, "Permissions"), el("p", {}, "When an agent asks to do something, you can answer from the island. Nothing is ever approved without you."),
+    el("div", { className: "group" }, flag("openOnRequest", "Open when an agent asks", "Off: the pill shows it is waiting, and you open it."),
+      row("Hold the question for", "After that, the agent asks in its own window.", seg("Hold the question for", [[30, "30 s"], [60, "1 min"], [120, "2 min"], [300, "5 min"]], S.waitSeconds, (x) => save({ waitSeconds: x }))),
+      flag("askWhenAgentFocused", "Ask even when its terminal is in front", "Off: the terminal asks, as it always did."),
+      flag("explainRisk", "Point out what cannot be undone", "One line when a command deletes, publishes or overwrites something. No line does not mean it is safe.")),
+    el("div", { className: "group" }, flag("hotkeys", "Keyboard shortcuts"), row("Open or close the island", null, el("span", {}, ...["Ctrl", "Alt", "M"].map((k) => el("kbd", {}, k)))), row("Allow once", null, el("span", {}, ...["Ctrl", "Alt", "Y"].map((k) => el("kbd", {}, k)))), row("Deny", null, el("span", {}, ...["Ctrl", "Alt", "N"].map((k) => el("kbd", {}, k))))),
+    el("p", { className: "note" }, "Allow and Deny work only while a question is on screen, and Allow only once you have had a moment to read it.")],
+  Music: () => [el("h1", {}, "Music"), el("p", {}, "Whatever is playing on this PC: Spotify, Apple Music, YouTube in a browser, a podcast."),
+    el("div", { className: "group" }, flag("media", "Show what is playing"), flag("scrollVolume", "Scroll to change the volume", "Turn the wheel over the pill while something plays. Drag it sideways to skip.")),
+    el("h2", {}, "Lyrics"), el("div", { className: "group" }, flag("lyrics", "Show lyrics", "Line by line with the song, when you open the island. For Apple Music, Spotify and other music apps, not browser tabs."), flag("lyricsPill", "In the closed island too", "The line being sung, while music is on its own up there.")),
+    el("p", { className: "note" }, "Lyrics come from lrclib.net, a free and open database. While this is on, each song’s title, artist, album and length are sent there. Not every song has timed lyrics.")],
+  Features: () => {
+    const con = (...ids) => { const on = ids.filter((i) => S.connections?.[i]?.on).length; return on ? "On" : ids.some((i) => S.connections?.[i]?.found) ? "Off" : "Not on this PC" }, set = (k) => S[k] ? "On" : "Off"
+    const list = (title, page, ...rows) => [el("h2", {}, title), el("div", { className: "group" }, ...rows.map(([name, what, state]) => { const go = el("button", { className: "state" + (state === "On" ? " on" : "") }, state ?? "Always"); go.title = "Open " + page; go.onclick = () => show(page); return el("div", { className: "row" }, el("div", {}, el("b", {}, name), el("small", {}, what)), go) }))]
+    return [el("h1", {}, "Features"), el("p", {}, "Everything Finishbell can do, and whether it is on."),
+      ...list("Your work", "Connections", ["Terminal commands", "Any command that takes a while, in PowerShell and Git Bash, with progress where it prints some", con("powershell", "bash")], ["Any program or script", "Put “finishbell” in front of a command, or send progress from your own code"],
+        ["Blender, Unreal, Houdini", "Progress and the frame it just finished", con("blender", "unreal", "houdini")], ["AI pictures and training", "ComfyUI with the picture as it forms, and training runs in Python", con("comfyui")], ["Video exports", "Premiere Pro and Media Encoder with a percentage. After Effects, DaVinci Resolve and HandBrake", set("watchApps")], ["OBS", "Recording and streaming, with a warning when frames were lost", set("watchApps")], ["Any app with a progress bar", "On its taskbar button or in its window title: copies, 7-Zip, encoders and many others", set("watchApps")],
+        ["Time left", "Learns how long repeated work takes", set("learnTimes")], ["GitHub builds", "Builds, tests and deployments after you push", set("github")]),
+      ...list("Downloads and installs", "Connections", ["Browser downloads", "Chrome, Edge, Brave, Opera and Firefox, wherever you save them", set("watchDownloads")], ["AI models", "Fetched by Ollama or from Hugging Face", set("watchDownloads")], ["Cloud folders", "OneDrive, Dropbox and iCloud, until a file has really arrived", set("watchCloud")], ["Browser extension", "Exact downloads, uploads to any site, and answers from AI chats", con("browser")], ["Steam", "Size, speed and time left, until the game is ready", set("watchApps")], ["Installs and updates", "Installers, Microsoft Store apps and Windows updates", set("watchInstalls")]),
+      ...list("Coding agents", "Connections", ["Allow and deny from the island", "Claude Code, Codex, OpenCode, Qwen Code and Kilo Code", con("claude", "codex", "opencode", "qwen", "kilo")], ["See what they are doing", "Also Cursor, Antigravity, GitHub Copilot, Gemini CLI and Droid, which ask in their own window. Works inside Orca and T3 Code", con("cursor", "antigravity", "copilot", "gemini", "droid")]),
+      ...list("When it is done", "Away", ["While you were away", "What finished, what failed and who is waiting", set("away")], ["Tell my phone", "When something finishes, fails or needs you", set("phone")], ["Allow or deny from the phone", "For agents, while you are away", S.phone ? set("phoneAnswer") : "Off"], ["Live page for the phone", "Progress and the newest frame, on your own network", set("phoneView")], ["Then…", "Open the result, open a scene, sleep or shut down when a job ends"]),
+      ...list("Overnight", "Overnight", ["Stay awake while work is running", "And with the lid closed, if you like", set("keepAwake")], ["Warn me early", "A waiting restart, the battery, a full drive", set("warnTrouble")], ["Pick up after a restart", "Run it again, reopen agents, put windows back", set("pickup")], ["Notice stuck work", "Waiting for an answer, gone quiet or far too slow", set("watchStuck")], ["Go on after a usage limit", "For agents that would stop there", set("resumeLimits")]),
+      ...list("Music", "Music", ["Whatever is playing", "Cover, play, skip and volume, and the position in players that allow it. Apple Music too", set("media")], ["Lyrics", "Line by line, for music apps", set("lyrics")]),
+      ...list("On your desk", "Scenes", ["Scenes", "Save which windows are open and where, and bring them back"], ["Timers", "From the island or a terminal"], ["Sounds", "When something finishes, fails or needs you", S.sounds ? "On" : "Off"], ["File shelf", "Park files on the island on their way to another window", S.shelf ? "On" : "Off"]), ...list("To share", "Week", ["Your week", "A picture that says how long this PC worked for you", set("countWeek")])]
+  },
+  About: () => { const b = (t, op) => { const x = el("button", { className: "txt" }, t); x.onclick = () => call(op); return x }
+    return [el("h1", {}, "Finishbell"), el("p", {}, "Version " + (S.version ?? "") + ". No account and no analytics. " + (online().length ? "What leaves this PC, because you switched it on: " + online().join("; ") + "." : "Everything stays on this PC. It connects to the internet only when you check for updates.")), updates(),
+      el("div", { className: "group" }, row("Backups and log", "Copies of settings files made before each change.", b("Open folder", "folder")), row("Quit Finishbell", "Agents go back to asking in their own window.", b("Quit", "quit")))] },
+}
+function updates() {
+  let u = S.updates ?? {}; const sub = el("small", {}), notes = el("small", { className: "notes" }), bar = el("i", {}), track = el("div", { className: "track" }, bar)
+  const BUSY = ["checking", "downloading", "installing"], ask = async (op) => { const r = await call("update", op ? { op } : {}); if (r.ok) u = S.updates = r.data; return r.ok }
+  const say = (looked) => {
+    const v = u.newer, busy = BUSY.includes(u.step); sub.className = u.problem ? "err" : ""
+    sub.textContent = u.problem ? u.problem + "." : { checking: "Looking…", downloading: "Downloading version " + v, waiting: "Version " + v + " is ready. It goes in once your work is done.", installing: "Installing. This window closes, and Finishbell is back in a few seconds." }[u.step]
+      ?? (v ? "Version " + v + " is available." : looked ? "You have the newest version." : "You have version " + (S.version ?? "") + ".")
+    notes.textContent = v && !busy ? u.notes : ""; track.hidden = u.step !== "downloading"; bar.style.width = (u.progress ?? 0) * 100 + "%"
+    b.textContent = u.step === "waiting" ? "Update now" : v ? "Update" : "Check now"; b.disabled = busy
+  }
+  const follow = async () => { while (b.isConnected && (BUSY.includes(u.step) || u.step === "waiting")) { await new Promise((d) => setTimeout(d, 400)); if (!(await ask("status"))) return; say() } }
+  const b = button("Check now", async () => {
+    const act = u.newer || u.step === "waiting"; b.disabled = true; if (!act) sub.textContent = "Looking…"
+    if (!(await ask(act ? "install" : null))) { b.disabled = false; sub.className = "err"; sub.textContent = "Finishbell is not running."; return }
+    if (act) await new Promise((d) => setTimeout(d, 300)); if (act) await ask("status"); say(true); follow()
+  })
+  // Installing by itself needs the daily look, so the two switches follow each other.
+  const draw = () => both.replaceChildren(row("Check once a day", "Off: only when you ask.", toggle(S.updateCheck, "Check once a day", async (v) => { await save({ updateCheck: v, updateAuto: v && S.updateAuto }); draw() })),
+    row("Install updates by itself", "Waits until nothing is running. Your settings and connections stay as they are.", toggle(S.updateAuto, "Install updates by itself", async (v) => { await save({ updateAuto: v, updateCheck: v || S.updateCheck }); draw() })))
+  const both = el("div", { className: "both" }); draw(); say(); setTimeout(follow, 0)
+  return el("div", { className: "group" }, el("div", { className: "row" }, el("div", {}, el("b", {}, "Updates"), sub, notes, track), b), both)
+}
+function show(name) { for (const b of $("#nav").querySelectorAll("button")) b.setAttribute("aria-current", b.textContent === name); $("#main").replaceChildren(el("section", {}, PAGES[name]())); $("#main").scrollTop = 0 }
+
+// ---- welcome ----
+function welcome() {
+  const h = $("#hello"); h.classList.remove("gone"); let step = 0
+  const pill = el("div", { className: "pill" }); pill.dataset.s = 0
+  const bars = '<span class="bars"><i></i><i></i><i></i><i></i></span>'
+  pill.innerHTML = `<div class="s s0"><i class="art"></i>${bars}</div><div class="s s1"><i class="art"></i><b>Slow Tide</b>${bars}<span>Harbour Lights</span><u></u></div>
+    <div class="s s2"><svg class="ring" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="8"/></svg><span>173 of 240</span></div>
+    <div class="s s3"><b></b><pre>npm run build</pre><div><span>Deny</span><span>Allow once</span></div></div>`
+  $(".s3 b", pill).append(svg(ICON.claude, 22), "Claude wants to run a command")
+  let n = 0; const turn = setInterval(() => (pill.dataset.s = ++n % 4), 2300)
+  const found = TOOLS.some(([id]) => S.connections?.[id]?.found)
+  const pages = [
+    el("div", { className: "page" }, el("div", { className: "stage" }, pill), el("h1", {}, "See what you’re waiting on."), el("p", {}, "Renders, builds, coding agents and your music, in one small island at the top of the screen.")),
+    el("div", { className: "page" }, el("h1", {}, "Connect your tools"), el("p", {}, found ? "Here is what Finishbell found on this PC. You can change this at any time." : "Nothing to connect yet. Music already works, and any command can be followed."), found ? tools(true) : null),
+    el("div", { className: "page" }, el("h1", {}, "It lives up there."), el("p", {}, "Move the mouse to the top of the screen to open it. When there is nothing to say, it shrinks to a thin line."), el("div", { className: "group" }, flag("autoStart", "Start with Windows"), row("Open it from the keyboard", null, el("span", {}, ...["Ctrl", "Alt", "M"].map((k) => el("kbd", {}, k)))))),
+  ]
+  const go = el("button", { className: "go" })
+  const draw = () => { pages.forEach((p, i) => p.classList.toggle("on", i === step)); go.textContent = ["Get started", "Continue", "Done"][step] }
+  go.onclick = () => { if (++step < 3) return draw(); clearInterval(turn); call("close") }
+  h.replaceChildren(...[el("div", { style: "display:grid" }, pages), el("div", { className: "foot" }, go)]); draw(); go.focus({ preventScroll: true })
+}
+
+(async () => {
+  const r = await call("load"); S = r.data ?? {}
+  for (const n of Object.keys(PAGES)) { const b = el("button", {}, n); b.onclick = () => show(n); $("#nav").append(b) }
+  $("#app").hidden = false; show(r.page && PAGES[r.page] ? r.page : "Connections"); if (r.welcome) welcome()
+  setTimeout(() => call("ready"), 30)
+})()
+</script>
+</html>

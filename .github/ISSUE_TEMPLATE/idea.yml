@@ -1,0 +1,23 @@
+name: An app, an agent or an idea
+description: Something you wait on that Finishbell doesn't show yet, or could do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you wait on, and what would you like to see?
+      description: The situation helps more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: Does the app show its progress anywhere today?
+      description: A percentage in its window title or on its taskbar button, a log file, a plugin system. This often decides whether it can be done.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you help?
+      options:
+        - label: I can try a test version
+        - label: I'd like to build it myself

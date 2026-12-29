@@ -1,0 +1,11 @@
+"""The file shelf. The files arrive the way Windows sends dropped files; dragging out needs a hand on the mouse and is only checked up to what is offered."""
+import struct
+from mw import *
+S = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".scratch", "shelf"); os.makedirs(S, exist_ok=True); ok = lambda n, v, x="": print(("PASS " if v else "FAIL ") + n, "" if v else x, flush=True)
+note = lambda: next((n for n in state()["notices"] if n["key"] == "shelf"), None); k = ctypes.windll.kernel32; k.GlobalAlloc.restype = k.GlobalLock.restype = ctypes.c_void_p; k.GlobalLock.argtypes = k.GlobalUnlock.argtypes = [ctypes.c_void_p]; k.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]; u.PostMessageW.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]
+def drop(*files):
+    b = struct.pack("<IiiII", 20, 0, 0, 0, 1) + ("\0".join(files) + "\0\0").encode("utf-16-le"); h = k.GlobalAlloc(0x2042, len(b)); p = k.GlobalLock(h); ctypes.memmove(p, b, len(b)); k.GlobalUnlock(h); r = u.PostMessageW(state()["input"], 0x233, h, 0); time.sleep(.5); return r
+F = [os.path.join(S, n) for n in ("Teaser ünïcode.png", "notes.txt")] ; [open(f, "wb").write(b"x" * 3000) for f in F]
+call("POST", "/v1/settings", {"shelf": True}); drop(*F); n = note(); ok("dropped files are on the shelf", n and n["title"] == "2 files" and [r[1] for r in n["rows"]][1:] == ["notes.txt", "Teaser ünïcode.png"], n)
+ok("one is offered to other programs", call("POST", "/v1/test", {"offers": F[0]})["offers"]); ok("and all of them", call("POST", "/v1/test", {"offers": "all"})["offers"]); snap("note:shelf", os.path.join(S, "..", "shelf.png")); drop(S); ok("a folder too", note()["title"] == "3 files" and note()["rows"][1][2] == "Folder", note())
+os.remove(F[1]); drop(F[0]); ok("a deleted file leaves it", note()["title"] == "2 files", note()); tap("note:shelf", "noteoff:shelf"); time.sleep(.3); ok("clear empties the shelf, not the disk", note() is None and os.path.exists(F[0])); drop(F[0]); ok("only what is new is on it", note()["title"] == "Teaser ünïcode.png", note()); call("POST", "/v1/settings", {"shelf": False}); time.sleep(.3); ok("switched off: gone", note() is None); os.remove(F[0])
