@@ -52,7 +52,7 @@ For a new version: raise `version` in `addons/browser/manifest.json`, run `pytho
 >
 > What it shows
 > • Downloads, with progress, speed and time left
-> • AI answers: says when one is ready in a tab you left. Works on ChatGPT, Claude, Gemini, AI Studio, Perplexity, Grok, Copilot, DeepSeek, Le Chat, Qwen and Kimi
+> • AI answers: says when one is ready in a tab you left. Works on 11 AI chat sites, listed in the privacy policy
 > • Any page you choose: its progress, or a word when it changes
 > • Uploads, if you switch them on
 >
@@ -63,8 +63,8 @@ For a new version: raise `version` in `addons/browser/manifest.json`, run `pytho
 > 1. Install Finishbell and open it.
 > 2. In Settings, Connections, switch on "Browser extension".
 > 3. Click the extension's icon. It should say "Connected to the app on this PC."
->
-> Not affiliated with the makers of the sites named here.
+
+Never list the chat sites in the description. Chrome rejects that as keyword stuffing ("Yellow Argon"), as it did on 31 December 2026.
 
 **Category:** Chrome: Workflow & Planning. Firefox: Download Management, and Alerts & Updates.
 
