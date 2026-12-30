@@ -16,7 +16,8 @@ The app already knows the extension under its Firefox name, so this can go first
 2. Sign in at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) and choose **Submit a New Add-on**, then **On this site**.
 3. Upload `finishbell-firefox-….zip`. It should pass with one warning, about Android. The extension is not offered there.
 4. Platforms: Firefox only, not Android. Source code: **No**, nothing is minified or generated.
-5. Fill in the texts below. License: **MIT**. Tick that it needs other software, and that it has a privacy policy.
+5. Fill in the texts below. License: **MIT**. Paste the text of the privacy policy: the form takes no link, and shows no tables. Leave "requires payment, non-free services or software" off, because Finishbell is free.
+6. After submitting, open **Manage Listing** and add the icon (`addons/browser/icon128.png`) and pictures 1 to 3. Leave out the fourth: it shows the page that asks for consent, and Firefox asks while installing instead.
 
 The name `extension@finishbell.local` can never be changed after this.
 
@@ -68,7 +69,9 @@ Never list the chat sites in the description. Chrome rejects that as keyword stu
 
 **Category:** Chrome: Workflow & Planning. Firefox: Download Management, and Alerts & Updates.
 
-**Support and home page:** https://github.com/sanchxt/finishbell and https://github.com/sanchxt/finishbell/issues
+**Home page:** https://finishbell.eravue.com. Chrome still has https://github.com/sanchxt/finishbell, because its form is locked during a review. Change it with the next version.
+
+**Support:** https://github.com/sanchxt/finishbell/issues
 
 **Privacy policy:** https://github.com/sanchxt/finishbell/blob/main/docs/extension-privacy.md
 
