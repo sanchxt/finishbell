@@ -55,6 +55,7 @@ section > p { color: var(--soft); margin-bottom: 22px; max-width: 52ch; }
 .more p { padding: 0 18px 14px 62px; }
 .more .row { padding: 2px 18px 14px 62px; min-height: 0; color: var(--ink); font-size: 14px; border: 0; }
 .stores { display: grid; gap: 6px; }
+.more .mute .row { padding: 14px 18px; border-top: 1px solid var(--line); }
 .more .pick, .more .pick + .row { color: var(--ink); font-size: 14px; border-top: 1px solid var(--line); }
 .more .pick + .row { padding: 14px 18px; }
 .note { color: var(--faint); font-size: 12.5px; padding: 0 4px; max-width: 60ch; }
@@ -278,10 +279,25 @@ function github() {
 const online = () => [S.phone && "phone notices, through " + S.phoneServer.replace(/^https?:\/\//, ""), S.github && "GitHub builds, through your own gh", S.lyrics && "song names, to find lyrics at lrclib.net", S.updateCheck && S.updates?.possible && "a daily look for a new version"].filter(Boolean)
 
 const SOUNDS = [["bell", "Bell"], ["marimba", "Marimba"], ["glass", "Glass"], ["musicbox", "Music box"], ["drop", "Drop"], ["windows", "Windows"]]
+const muted = () => S.muted && new Date(S.muted) > new Date()
+/** One line that is either a choice of how long, or says until when and offers to end it. The menu on the island and the tray icon does the same. */
+function mute() {
+  const box = el("div", { className: "mute" }); let t
+  const set = async (minutes) => { await save({ muted: minutes === 0 ? null : minutes ? new Date(Date.now() + minutes * 6e4).toISOString() : "9999-12-31T23:59:59Z" }); draw(); $("button", box).focus({ preventScroll: true }) }
+  const draw = () => {
+    clearTimeout(t); const on = muted(), end = new Date(S.muted), ever = end.getFullYear() >= 9999, day = end.toDateString() === new Date().toDateString() ? {} : { weekday: "long" }
+    box.replaceChildren(on ? row(ever ? "Muted until you unmute" : "Muted until " + end.toLocaleTimeString([], { ...day, hour: "numeric", minute: "2-digit" }), "The island still shows everything.", button("Unmute", () => set(0)))
+      : row("Mute", "No sounds for a while. The island still shows everything.", el("div", { className: "acts" }, button("30 min", () => set(30)), button("1 hour", () => set(60)), button("4 hours", () => set(240)), button("Until I unmute", () => set()))))
+    if (on && !ever) t = setTimeout(draw, Math.min(end - Date.now() + 200, 2e9))
+  }
+  // It can also be changed in the menu while this window is open.
+  const look = async () => { if (!box.isConnected) return removeEventListener("focus", look); const r = await call("load"); if (r.data && r.data.muted !== S.muted) { S.muted = r.data.muted; draw() } }
+  addEventListener("focus", look); draw(); return box
+}
 function sounds() {
   const inner = el("div", { inert: !S.sounds }), more = el("div", { className: "more" + (S.sounds ? " on" : "") }, inner), pick = el("div", { className: "pick", ariaLabel: "Sound" }), play = (moment) => call("sound", { name: S.sound, moment }); pick.setAttribute("role", "radiogroup")
   for (const [id, t] of SOUNDS) { const b = el("button", { ariaChecked: String(S.sound === id) }, t, svg(ICON.check, 18)); b.setAttribute("role", "radio"); b.onclick = () => { for (const x of pick.children) x.setAttribute("aria-checked", x === b); S.sound = id; play("done"); save({ sound: id }) }; pick.append(b) }
-  inner.append(pick, row("Listen", "Each sound comes in three versions.", el("div", { className: "acts" }, [["done", "Finished"], ["ask", "Needs you"], ["failed", "Failed"]].map(([m, t]) => el("button", { className: "txt", onclick: () => play(m) }, t)))))
+  inner.append(mute(), pick, row("Listen", "Each sound comes in three versions.", el("div", { className: "acts" }, [["done", "Finished"], ["ask", "Needs you"], ["failed", "Failed"]].map(([m, t]) => el("button", { className: "txt", onclick: () => play(m) }, t)))))
   return el("div", { className: "group" }, row("Sounds", "When something finishes, fails or needs you.", toggle(S.sounds, "Sounds", (v) => { more.classList.toggle("on", v); inner.inert = !v; if (v) play("done"); return save({ sounds: v }) })), more)
 }
 
@@ -404,7 +420,7 @@ const PAGES = {
       ...list("When it is done", "Away", ["While you were away", "What finished, what failed and who is waiting", set("away")], ["Tell my phone", "When something finishes, fails or needs you", set("phone")], ["Allow or deny from the phone", "For agents, while you are away", S.phone ? set("phoneAnswer") : "Off"], ["Live page for the phone", "Progress and the newest frame, on your own network", set("phoneView")], ["Then…", "Open the result, open a scene, sleep or shut down when a job ends"]),
       ...list("Overnight", "Overnight", ["Stay awake while work is running", "And with the lid closed, if you like", set("keepAwake")], ["Warn me early", "A waiting restart, the battery, a full drive", set("warnTrouble")], ["Pick up after a restart", "Run it again, reopen agents, put windows back", set("pickup")], ["Notice stuck work", "Waiting for an answer, gone quiet or far too slow", set("watchStuck")], ["Go on after a usage limit", "For agents that would stop there", set("resumeLimits")]),
       ...list("Music", "Music", ["Whatever is playing", "Cover, play, skip and volume, and the position in players that allow it. Apple Music too", set("media")], ["Lyrics", "Line by line, for music apps", set("lyrics")]),
-      ...list("On your desk", "Scenes", ["Scenes", "Save which windows are open and where, and bring them back"], ["Timers", "From the island or a terminal"], ["Sounds", "When something finishes, fails or needs you", S.sounds ? "On" : "Off"], ["File shelf", "Park files on the island on their way to another window", S.shelf ? "On" : "Off"]), ...list("To share", "Week", ["Your week", "A picture that says how long this PC worked for you", set("countWeek")])]
+      ...list("On your desk", "Scenes", ["Scenes", "Save which windows are open and where, and bring them back"], ["Timers", "From the island or a terminal"], ["Sounds", "When something finishes, fails or needs you", S.sounds ? muted() ? "Muted" : "On" : "Off"], ["File shelf", "Park files on the island on their way to another window", S.shelf ? "On" : "Off"]), ...list("To share", "Week", ["Your week", "A picture that says how long this PC worked for you", set("countWeek")])]
   },
   About: () => { const b = (t, op) => { const x = el("button", { className: "txt" }, t); x.onclick = () => call(op); return x }
     return [el("h1", {}, "Finishbell"), el("p", {}, "Version " + (S.version ?? "") + ". No account and no analytics. " + (online().length ? "What leaves this PC, because you switched it on: " + online().join("; ") + "." : "Everything stays on this PC. It connects to the internet only when you check for updates.")), updates(),

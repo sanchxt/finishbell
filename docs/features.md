@@ -87,7 +87,7 @@ Apple Music tells Windows that its position can't be changed. Finishbell therefo
 | File shelf | Drop files on the island, drag them out or copy them | Files handed over the way Windows does it. Dragging out was checked up to what is offered, not with a hand on the mouse |
 | Your week | A picture of how long the PC worked, to copy or save | Real |
 | Position | Six places, or anywhere along the top or bottom of any screen with Ctrl and drag | Real |
-| Sounds | Off until you switch them on. Five of its own, or the ones from Windows, each with a version for done, needs you and failed | Real |
+| Sounds | Off until you switch them on. Five of its own, or the ones from Windows, each with a version for done, needs you and failed. Mute them for a while or until you unmute, in Settings > Island or by right-clicking the island or the tray icon | Real |
 | Scenes | Save, open and close a set of windows | Real |
 | Timers | From the island or a terminal | Real |
 | Updates | From the tray menu, from Settings, or by itself once nothing is running. Signed, and undone if something goes wrong half way | Real installer, on throwaway copies, from a stand-in download page |

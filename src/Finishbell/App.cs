@@ -53,7 +53,10 @@ sealed class App : IActions
     }
 
     void Motion() { Win.SystemParametersInfoW(0x1042, 0, out int on, 0); _host.View.Reduced = on == 0; }
-    void Sound(Moment m) { if (_set.Sounds) Chime.Play(_set.Sound, m); }
+    void Sound(Moment m) { if (_set.Sounds && !Muted) Chime.Play(_set.Sound, m); }
+    bool Muted => _set.Muted > DateTime.UtcNow;
+    static DateTime? MuteEnd(DateTime? d) => d is not { } t ? null : t.Year >= 9999 ? DateTime.MaxValue : t.ToUniversalTime() is var u && u > DateTime.UtcNow ? u : null;
+    static readonly int[] MuteMinutes = [30, 60, 120, 240, 480];
 
     // ---- once a second ----
 
@@ -145,6 +148,13 @@ sealed class App : IActions
         Win.AppendMenuW(m, 0, 1, "Settings"); Win.AppendMenuW(m, 0x800, 0, null);
         nint t = Win.CreatePopupMenu(); foreach (int n in new[] { 1, 5, 10, 15, 25, 45, 60 }) Win.AppendMenuW(t, 0, 100 + n, n == 1 ? "1 minute" : $"{n} minutes");
         Win.AppendMenuW(m, 0x10, t, "Start a timer"); Win.AppendMenuW(m, _set.Media ? 8u : 0, 3, "Show media");
+        if (!_set.Sounds) Win.AppendMenuW(m, 1, 0, "Notification sounds are off");
+        else if (Muted) Win.AppendMenuW(m, 0, 50, "Unmute notification sounds" + (_set.Muted == DateTime.MaxValue ? "" : $"\tMuted until {_set.Muted!.Value.ToLocalTime():t}"));
+        else
+        {
+            nint mu = Win.CreatePopupMenu(); for (int i = 0; i < MuteMinutes.Length; i++) Win.AppendMenuW(mu, 0, 51 + i, MuteMinutes[i] switch { < 60 and var n => $"For {n} minutes", 60 => "For 1 hour", var n => $"For {n / 60} hours" });
+            Win.AppendMenuW(mu, 0x800, 0, null); Win.AppendMenuW(mu, 0, 59, "Until I unmute"); Win.AppendMenuW(m, 0x10, mu, "Mute notification sounds");
+        }
         nint sc = Win.CreatePopupMenu(); var names = Scenes.Names(); for (int i = 0; i < names.Count && i < 100; i++) Win.AppendMenuW(sc, 0, 200 + i, "Open " + names[i]);
         if (names.Count > 0) Win.AppendMenuW(sc, 0x800, 0, null); Win.AppendMenuW(sc, 0, 4, "Save what is open now"); string? cur = Scenes.Current(); Win.AppendMenuW(sc, cur == null ? 1u : 0, 5, cur == null ? "Close scene" : "Close " + cur);
         Win.AppendMenuW(m, 0x10, sc, "Scenes");
@@ -159,6 +169,7 @@ sealed class App : IActions
         else if (c == 7) LeaveCheck(); else if (c == 30) { _set.KeepAwake = !_set.KeepAwake; Apply(); } else if (c is > 30 and < 39) _awake.Until = DateTime.UtcNow.AddHours(c - 30); else if (c is 39 or 40) _awake.Until = c == 40 || _awake.Until == DateTime.MaxValue ? null : DateTime.MaxValue;
         else if (c is >= 20 and < 26) { (_, _set.Edge, _set.Along) = Spots[c - 20]; Apply(); } else if (c == 4) SceneSave(); else if (c == 5) SceneClose();
         else if (c == 3) { _set.Media = !_set.Media; Apply(); }
+        else if (c is >= 50 and < 60) { _set.Muted = c == 50 ? null : c == 59 ? DateTime.MaxValue : DateTime.UtcNow.AddMinutes(MuteMinutes[c - 51]); Apply(); }
     }
 
     void LeaveCheck() { _care.Show(); _host.OpenCard(true, "note:check"); }
@@ -419,7 +430,7 @@ sealed class App : IActions
         var o = (JsonObject)JsonSerializer.SerializeToNode(_set, Json.Default.Settings)!; foreach (var (k, v) in b) if (o.ContainsKey(k)) o[k] = v?.DeepClone();
         var n = o.Deserialize(Json.Default.Settings)!;
         if (_set.CountWeek && !n.CountWeek) _week.Forget(); _set.CountWeek = n.CountWeek; _set.Display = n.Display; _set.Edge = n.Edge == "bottom" ? "bottom" : "top"; _set.Along = double.IsFinite(n.Along) ? Math.Clamp(n.Along, 0, 1) : 0.5; _set.OffsetY = Math.Clamp(n.OffsetY, 0, 60); _set.Idle = n.Idle; _set.HoverOpens = n.HoverOpens; _set.OpenOnRequest = n.OpenOnRequest; _set.WaitSeconds = Math.Clamp(n.WaitSeconds, 5, 570);
-        _set.AskWhenAgentFocused = n.AskWhenAgentFocused; _set.HideInFullscreen = n.HideInFullscreen; _set.HideFromCapture = n.HideFromCapture; _set.Sounds = n.Sounds; if (Chime.Known(n.Sound)) _set.Sound = n.Sound; _set.Hotkeys = n.Hotkeys; _set.Media = n.Media; _set.ScrollVolume = n.ScrollVolume;
+        _set.AskWhenAgentFocused = n.AskWhenAgentFocused; _set.HideInFullscreen = n.HideInFullscreen; _set.HideFromCapture = n.HideFromCapture; _set.Sounds = n.Sounds; _set.Muted = MuteEnd(n.Muted); if (Chime.Known(n.Sound)) _set.Sound = n.Sound; _set.Hotkeys = n.Hotkeys; _set.Media = n.Media; _set.ScrollVolume = n.ScrollVolume;
         _set.TrackAfterSeconds = Math.Clamp(n.TrackAfterSeconds, 1, 3600); _set.WatchApps = n.WatchApps; _set.WatchDownloads = n.WatchDownloads; _set.WatchCloud = n.WatchCloud; _set.WatchInstalls = n.WatchInstalls; _set.Github = n.Github; _set.UpdateAuto = n.UpdateAuto && n.UpdateCheck; _set.UpdateCheck = n.UpdateCheck; _set.Lyrics = n.Lyrics; _set.LyricsPill = n.LyricsPill; _lyrics.Follow(); _set.Away = n.Away; if (_set.LearnTimes && !n.LearnTimes) _hub.Usual.Clear(); _set.LearnTimes = _hub.Usual.On = n.LearnTimes; _set.AwayMinutes = Math.Clamp(n.AwayMinutes, 1, 120);
         _set.PhoneNames = n.PhoneNames; _set.PhoneAlways = n.PhoneAlways; _set.PhoneAnswer = n.PhoneAnswer; if (Phone.ValidServer(n.PhoneServer.Trim())) _set.PhoneServer = n.PhoneServer.Trim().TrimEnd('/'); _set.Phone = n.Phone;
         if (n.PhoneTopic.Length >= 12 && n.PhoneTopic.Length <= 64 && n.PhoneTopic.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) _set.PhoneTopic = n.PhoneTopic; if (_set.Phone && _set.PhoneTopic.Length == 0 || n.PhoneTopic == "new") _set.PhoneTopic = Phone.NewTopic();
@@ -434,7 +445,7 @@ sealed class App : IActions
         long n = Math.Min(_host.Frames, _host.FrameMs.Length); var f = _host.FrameMs.Take((int)n).OrderBy(x => x).ToArray(); var v = _host.View; double P(double q) => f.Length == 0 ? 0 : Math.Round(f[(int)Math.Min(f.Length - 1, q * f.Length)], 2);
         var o = new JsonObject
         {
-            ["open"] = v.Open, ["pinned"] = v.Pinned, ["hidden"] = v.Suppressed, ["primary"] = v.Primary?.Key, ["secondary"] = v.Secondary?.Key, ["requests"] = _hub.Requests.Count, ["risk"] = _hub.Requests.FirstOrDefault()?.Risk?.Line, ["awake"] = _awake.On, ["sound"] = Chime.Last, ["soundsPlayed"] = Chime.Count, ["reason"] = _reason, ["resumed"] = _resume.Last, ["notices"] = new JsonArray([.. _hub.Notices.Select(x => (JsonNode)new JsonObject { ["key"] = x.Key, ["title"] = x.Title, ["rows"] = new JsonArray([.. x.Rows.Select(l => (JsonNode)new JsonArray(l.Id, l.Title, l.Detail, l.Button))]) })]), ["input"] = (long)_host.Input, ["song"] = _hub.Media is { } song ? new JsonObject { ["title"] = song.Title, ["artist"] = song.Artist, ["album"] = song.Album, ["at"] = Math.Round(song.Now.TotalSeconds, 2), ["length"] = song.Duration.TotalSeconds, ["playing"] = song.Playing, ["canSeek"] = song.CanSeek, ["lines"] = song.Lyrics?.Count ?? 0, ["line"] = song.Line } : null, ["missed"] = new JsonArray([.. _hub.Missed.Select(e => (JsonNode)e.Title!)]), ["timers"] = new JsonArray([.. _hub.Timers.Select(t => (JsonNode)t.Title!)]), ["scene"] = _scene, ["sessions"] = _hub.Sessions.Count,
+            ["open"] = v.Open, ["pinned"] = v.Pinned, ["hidden"] = v.Suppressed, ["primary"] = v.Primary?.Key, ["secondary"] = v.Secondary?.Key, ["requests"] = _hub.Requests.Count, ["risk"] = _hub.Requests.FirstOrDefault()?.Risk?.Line, ["awake"] = _awake.On, ["sound"] = Chime.Last, ["soundsPlayed"] = Chime.Count, ["muted"] = Muted, ["reason"] = _reason, ["resumed"] = _resume.Last, ["notices"] = new JsonArray([.. _hub.Notices.Select(x => (JsonNode)new JsonObject { ["key"] = x.Key, ["title"] = x.Title, ["rows"] = new JsonArray([.. x.Rows.Select(l => (JsonNode)new JsonArray(l.Id, l.Title, l.Detail, l.Button))]) })]), ["input"] = (long)_host.Input, ["song"] = _hub.Media is { } song ? new JsonObject { ["title"] = song.Title, ["artist"] = song.Artist, ["album"] = song.Album, ["at"] = Math.Round(song.Now.TotalSeconds, 2), ["length"] = song.Duration.TotalSeconds, ["playing"] = song.Playing, ["canSeek"] = song.CanSeek, ["lines"] = song.Lyrics?.Count ?? 0, ["line"] = song.Line } : null, ["missed"] = new JsonArray([.. _hub.Missed.Select(e => (JsonNode)e.Title!)]), ["timers"] = new JsonArray([.. _hub.Timers.Select(t => (JsonNode)t.Title!)]), ["scene"] = _scene, ["sessions"] = _hub.Sessions.Count,
             ["pill"] = new JsonArray(v.Main.X, v.Main.Y, v.Main.Width, v.Main.Height), ["monitor"] = new JsonArray(_host.MonitorRect.L, _host.MonitorRect.T, _host.MonitorRect.R, _host.MonitorRect.B), ["scale"] = _host.Gpu?.Scale, ["canvas"] = new JsonArray(_host.CanvasRect.L, _host.CanvasRect.T, _host.CanvasRect.R, _host.CanvasRect.B),
             ["hits"] = new JsonArray([.. _host.Hits().Select(h => (JsonNode)new JsonObject { ["id"] = h.Id, ["x"] = h.Area.X + h.Area.Width / 2, ["y"] = h.Area.Y + h.Area.Height / 2 })]),
             ["agents"] = new JsonArray([.. _hub.Sessions.Values.Select(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["agent"] = a.Agent, ["project"] = a.Project, ["state"] = a.State.ToString(), ["doing"] = a.Doing, ["desktop"] = a.Desktop, ["window"] = a.Window == 0 ? "" : Path.GetFileNameWithoutExtension(Win.ProcessPath(PidOf(a.Window))) })]),

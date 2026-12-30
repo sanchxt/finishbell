@@ -50,7 +50,9 @@ static class SettingsWindow
         try
         {
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Home, "webview"), new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection --disable-background-networking"));
-            _view = await env.CreateCoreWebView2ControllerAsync(_h); Theme(); Fit(); var v = _view.CoreWebView2; var s = v.Settings; v.Profile.PreferredColorScheme = Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
+            // Right after a window was closed, its browser may still be shutting down ("in use"). That passes within moments.
+            for (int tries = 0; _view == null; tries++) try { _view = await env.CreateCoreWebView2ControllerAsync(_h); } catch (COMException e) when (e.HResult == unchecked((int)0x800700AA) && tries < 25) { await Task.Delay(200); }
+            Theme(); Fit(); var v = _view.CoreWebView2; var s = v.Settings; v.Profile.PreferredColorScheme = Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
             s.AreDevToolsEnabled = s.AreDefaultContextMenusEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.AreBrowserAcceleratorKeysEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = false;
             v.NewWindowRequested += (_, e) => e.Handled = true; bool first = true; v.NavigationStarting += (_, e) => { if (!first) e.Cancel = true; first = false; };
             v.WebMessageReceived += async (_, e) => { if (JsonNode.Parse(e.WebMessageAsJson) is JsonObject m) { var r = await Handle(m); r["id"] = m["id"]?.DeepClone(); try { v.PostWebMessageAsJson(r.ToJsonString()); } catch (Exception x) when (x is InvalidOperationException or COMException) { } } };

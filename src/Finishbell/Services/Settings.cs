@@ -18,6 +18,7 @@ sealed class Settings
     public bool HideInFullscreen { get; set; } = true;
     public bool HideFromCapture { get; set; }
     public bool Sounds { get; set; } public string Sound { get; set; } = "bell"; // one of Chime's, or "windows" for the system's own
+    public DateTime? Muted { get; set; }                   // no sounds until then, in UTC; MaxValue until unmuted by hand
     public bool Hotkeys { get; set; } = true;
     public bool Media { get; set; } = true;
     public bool ScrollVolume { get; set; } = true;
