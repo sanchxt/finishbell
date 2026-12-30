@@ -1,10 +1,18 @@
 // Tells Finishbell, an app on this PC, what this browser is busy with. Everything goes to that app through the browser's own channel for
 // local programs. This extension makes no network requests, and never reads what you ask an AI or what it answers.
 const api = globalThis.browser ?? chrome
-const DEFAULTS = { downloads: true, answers: true, uploads: false }
-let on = { ...DEFAULTS }
-const ready = api.storage.local.get(DEFAULTS).then((v) => { on = v })
-api.storage.onChanged.addListener((c) => { for (const k in c) if (k in DEFAULTS) on[k] = c[k].newValue; if (!on.uploads) for (const t of [...ups.keys()]) endUpload(t, true) })
+const DEFAULTS = { agreed: false, downloads: true, answers: true, uploads: false }
+let want = { ...DEFAULTS }, everywhere = false
+// Nothing is watched before you have read what is passed on and agreed to it, and uploads only while every site is allowed.
+const on = { get downloads() { return want.agreed && want.downloads }, get answers() { return want.agreed && want.answers }, get uploads() { return want.agreed && want.uploads && everywhere } }
+const ready = api.storage.local.get(DEFAULTS).then(async (v) => {
+  want = v; if (want.agreed) return
+  // Firefox lists the kinds of data itself and asks while installing, so there it has been agreed to already. Other browsers do not know this field.
+  if ((await api.permissions.getAll()).data_collection) { want.agreed = true; await api.storage.local.set({ agreed: true }) }
+})
+api.runtime.onInstalled.addListener(async (why) => { await ready; if (!want.agreed && (why.reason === "install" || why.previousVersion === "0.2.0")) api.tabs.create({ url: api.runtime.getURL("welcome.html") }) })
+const quiet = () => { if (!on.uploads) for (const t of [...ups.keys()]) endUpload(t, true) }
+api.storage.onChanged.addListener((c) => { for (const k in c) if (k in DEFAULTS) want[k] = c[k].newValue ?? DEFAULTS[k]; quiet() })
 
 // ---- the app ----
 
@@ -82,7 +90,7 @@ async function named(tab, c) { try { c.title = (await api.tabs.get(tab)).title ?
 const answer = (c) => { const t = clean(c.title, c.name); return t && t.toLowerCase() !== c.name.toLowerCase() ? t : c.name + "’s answer" }
 api.runtime.onMessage.addListener((m, from, reply) => {
   const tab = from.tab?.id
-  if (m.op === "status") { reply({ linked: !!connect() && linked }); return }
+  if (m.op === "status") { ready.then(() => reply({ linked: !!connect() && linked, agreed: want.agreed })); return true }
   if (m.op === "follow") { follow(m.tab, m.kind).then(reply); return true }
   if (tab == null) return
   ready.then(() => {
@@ -124,7 +132,7 @@ try { api.webRequest.onSendHeaders.addListener(sending, ALL, ["requestHeaders", 
 api.webRequest.onHeadersReceived.addListener((r) => sent(r, r.statusCode >= 400), ALL); api.webRequest.onErrorOccurred.addListener((r) => sent(r, true), ALL)
 /** File names come from a small script on each page, registered only while uploads are switched on and allowed. */
 async function pages() {
-  await ready; const may = on.uploads && await api.permissions.contains({ origins: ["<all_urls>"] }), has = (await api.scripting.getRegisteredContentScripts({ ids: ["files"] }).catch(() => [])).length > 0
+  await ready; everywhere = await api.permissions.contains({ origins: ["<all_urls>"] }); quiet(); const may = on.uploads, has = (await api.scripting.getRegisteredContentScripts({ ids: ["files"] }).catch(() => [])).length > 0
   if (may && !has) await api.scripting.registerContentScripts([{ id: "files", matches: ["<all_urls>"], js: ["files.js"], allFrames: true, runAt: "document_start" }]); if (!may && has) await api.scripting.unregisterContentScripts({ ids: ["files"] })
 }
 pages(); api.storage.onChanged.addListener(() => setTimeout(pages, 50)); api.permissions.onRemoved.addListener(pages); api.permissions.onAdded.addListener(pages)

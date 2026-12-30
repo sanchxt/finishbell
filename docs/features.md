@@ -43,7 +43,7 @@ The same list is in Settings > Features, with what is switched on for you.
 | | What you see | Tested |
 | --- | --- | --- |
 | Chrome, Edge, Brave, Opera, Firefox | Size, speed, done, on any drive | Real, in Edge. The others use the same kind of file |
-| Browser extension | Exact downloads, uploads, finished AI answers, a page you follow | Real, in Chrome 159 and Edge 159 without a window. The chat site was a stand-in under its real name. Not tried in Firefox or Brave |
+| Browser extension | Exact downloads, uploads, finished AI answers, a page you follow | Real, in Chrome 159 and Edge 159 without a window, and in Zen 1.28, which is made from Firefox 162. The chat site was a stand-in under its real name. Not tried in Firefox itself or in Brave |
 | Cloud folders | Files on their way up, and when they have arrived | Real Windows cloud folder made by the test. OneDrive, Dropbox and iCloud themselves were not tried. Google Drive can't be followed |
 | Models fetched by Ollama | Percentage, size, speed | Stand-in that writes the way Ollama does |
 | Models from Hugging Face | Size and speed, without a percentage | Stand-in |

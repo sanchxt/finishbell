@@ -54,7 +54,9 @@ sealed class Browsers(Hub hub)
 
     // ---- telling the browsers where our helper is ----
 
-    const string Name = "app.finishbell.browser", Id = "fmgfmknnecncfgplegdkiabhockdakej", Gecko = "extension@finishbell.local";
+    const string Name = "app.finishbell.browser", Gecko = "extension@finishbell.local";
+    /// <summary>The extension from our own folder. Each store gives it a name of its own, which belongs here too: see docs/extension-stores.md.</summary>
+    static readonly string[] Ids = ["fmgfmknnecncfgplegdkiabhockdakej"];
     /// <summary>Brave, Vivaldi, Opera and Arc look where Chrome looks; Zen, LibreWolf and Waterfox where Firefox looks.</summary>
     static readonly string[] Chromium = [@"Software\Google\Chrome", @"Software\Microsoft\Edge", @"Software\Chromium", @"Software\BraveSoftware\Brave-Browser", @"Software\Vivaldi"];
     static string Dir => Path.Combine(Settings.Home, "browser"); static string FileOf(bool fox) => Path.Combine(Dir, fox ? "firefox.json" : "chromium.json");
@@ -67,7 +69,7 @@ sealed class Browsers(Hub hub)
         {
             Directory.CreateDirectory(Dir); foreach (bool fox in new[] { false, true })
             {
-                var o = new JsonObject { ["name"] = Name, ["description"] = "Shows what this browser is busy with in the Finishbell island", ["path"] = Services.Connect.Helper, ["type"] = "stdio" }; if (fox) o["allowed_extensions"] = new JsonArray(Gecko); else o["allowed_origins"] = new JsonArray($"chrome-extension://{Id}/"); File.WriteAllText(FileOf(fox), o.ToJsonString());
+                var o = new JsonObject { ["name"] = Name, ["description"] = "Shows what this browser is busy with in the Finishbell island", ["path"] = Services.Connect.Helper, ["type"] = "stdio" }; if (fox) o["allowed_extensions"] = new JsonArray(Gecko); else o["allowed_origins"] = new JsonArray([.. Ids.Select(i => (JsonNode)$"chrome-extension://{i}/")]); File.WriteAllText(FileOf(fox), o.ToJsonString());
             }
             foreach (var (key, fox) in Keys()) { using var r = Registry.CurrentUser.CreateSubKey(key); r.SetValue("", FileOf(fox)); }
             return;

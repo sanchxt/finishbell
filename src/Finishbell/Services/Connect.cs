@@ -185,6 +185,7 @@ static class Connect
     {
         void Copy(string to, string text) { if (!File.Exists(to) || File.ReadAllText(to) == text) return; File.WriteAllText(to, text); Log.Write("refreshed " + to); }
         foreach (var (to, text) in Copies()) try { Copy(to, text()); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("refresh: " + e.Message); }
+        try { if (Browsers.On) Browsers.Connect(true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("refresh browsers: " + e.Message); } // a new version may know the extension under more names
     }
     static IEnumerable<(string To, Func<string> Text)> Copies()
     {

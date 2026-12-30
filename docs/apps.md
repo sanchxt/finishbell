@@ -31,9 +31,11 @@ It is not in the browsers' stores yet, so it has to be added by hand, once per b
 
 1. In Finishbell, Settings > Connections, switch on **Browser extension** and open its folder.
 2. Chrome, Edge, Brave: open `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and pick that folder.
-3. Firefox: open `about:debugging`, **This Firefox**, **Load Temporary Add-on** and pick `manifest.json`. Firefox forgets it when it closes, until the extension is signed by Mozilla.
+3. Firefox: open `about:debugging`, **This Firefox**, **Load Temporary Add-on** and pick `manifest.json`. Firefox forgets it when it closes, until the extension is signed by Mozilla. It needs Firefox 140 or newer.
 
-It talks only to Finishbell on this PC. On chat pages it only notices that an answer is finished and passes on the tab's title, not the text. A page you follow for changes is compared inside the browser. Uploads need permission for all websites, which it asks for when you switch them on.
+Chrome, Edge and Brave then open a page that says what is passed on. Nothing is watched until you agree there. Firefox asks while installing.
+
+It talks only to Finishbell on this PC. On chat pages it only notices that an answer is finished and passes on the tab's title, not the text. A page you follow for changes is compared inside the browser. Uploads need permission for all websites, which it asks for when you switch them on. [What it passes on, in full](extension-privacy.md).
 
 ## Not covered
 

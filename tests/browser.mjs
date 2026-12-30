@@ -37,6 +37,9 @@ const tab = async (url) => { const { targetId } = await cdp("Target.createTarget
 try {
   console.log((await cdp("Browser.getVersion")).product); const { id } = await cdp("Extensions.loadUnpacked", { path: ext }); ok("the extension loads, under its fixed name", id === fs.readFileSync(path.join(S, "extid.txt"), "utf8").trim(), id); await cdp("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl, eventsEnabled: true })
   const sw = await until(async () => (await cdp("Target.getTargets")).targetInfos.find((t) => t.type === "service_worker" && t.url.includes(id))), W = (await cdp("Target.attachToTarget", { targetId: sw.targetId, flatten: true })).sessionId
+  const first = await until(async () => (await cdp("Target.getTargets")).targetInfos.find((t) => t.url.endsWith("/welcome.html"))); ok("it says what it passes on, before anything else", first)
+  ok("and until then watches nothing", !await js(W, "ready.then(() => on.downloads || on.answers || on.uploads)")); const wel = (await cdp("Target.attachToTarget", { targetId: first.targetId, flatten: true })).sessionId; await until(() => js(wel, "document.readyState === 'complete'"))
+  await js(wel, "document.getElementById('yes').click()", true); ok("after agreeing it is on, and finds the app", await until(() => js(wel, "document.getElementById('state').textContent.includes('connected to the app')"), 8), await js(wel, "document.getElementById('state').textContent")); ok("with uploads still off", await js(W, "on.downloads && on.answers && !on.uploads")); await cdp("Target.closeTarget", { targetId: first.targetId })
   const pop = await tab(`chrome-extension://${id}/popup.html`); ok("the menu says it is connected", await until(() => js(pop.s, "state.textContent.startsWith('Connected')"), 8), await js(pop.s, "state.textContent"))
 
   if (UPLOADS) {
@@ -54,7 +57,7 @@ try {
 
   // Uploads need a permission that only a person can give, so here the switch and the permission are set from inside.
   const big = path.join(prof, "Final cut.mp4"); fs.writeFileSync(big, Buffer.alloc(40 * MB)); const has = await js(W, "chrome.permissions.contains({origins:['<all_urls>']})"); console.log("     all sites allowed:", has)
-  const x = await js(W, `(async () => { on.uploads = true; const [t] = (await chrome.tabs.query({})).filter((t) => t.active); return t.id })()`); const node = async () => { const { root } = await cdp("DOM.getDocument", {}, other.s), { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "#f" }, other.s); await cdp("DOM.setFileInputFiles", { files: [big], nodeId }, other.s) }; await node()
+  const x = await js(W, `(async () => { want.uploads = true; everywhere = true; const [t] = (await chrome.tabs.query({})).filter((t) => t.active); return t.id })()`); const node = async () => { const { root } = await cdp("DOM.getDocument", {}, other.s), { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "#f" }, other.s); await cdp("DOM.setFileInputFiles", { files: [big], nodeId }, other.s) }; await node()
   // The rules for a request are checked with the same events Chrome would send.
   const ev = (f, o) => js(W, `${f}(${JSON.stringify(o)})`), T = x; await js(W, `picked(${T}, [{ name: "Final cut.mp4", size: ${40 * MB} }])`); const hdr = (a, z) => [{ name: "Content-Range", value: `bytes ${a}-${z - 1}/${40 * MB}` }]
   for (let i = 0; i < 4; i++) { await ev("sending", { tabId: T, method: "PUT", requestId: "r" + i, requestHeaders: hdr(i * 8 * MB, (i + 1) * 8 * MB) }); await sleep(1200); await ev("sent", { tabId: T, requestId: "r" + i }) } j = await job("upload", (y) => y.progress > 0.5, 5); ok("an upload in pieces has a percentage", j?.title === "Final cut.mp4" && /of 40 MB/.test(j.detail), await jobs())
