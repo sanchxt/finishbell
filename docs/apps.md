@@ -27,11 +27,10 @@ Finishbell reads what these apps already show or write down. It installs nothing
 
 ## The browser extension
 
-It is not in the browsers' stores yet, so it has to be added by hand, once per browser:
-
-1. In Finishbell, Settings > Connections, switch on **Browser extension** and open its folder.
-2. Chrome, Edge, Brave: open `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and pick that folder.
-3. Firefox: open `about:debugging`, **This Firefox**, **Load Temporary Add-on** and pick `manifest.json`. Firefox forgets it when it closes, until the extension is signed by Mozilla. It needs Firefox 140 or newer.
+1. In Finishbell, Settings > Connections, switch on **Browser extension**.
+2. Add the extension in each browser you use:
+   - Chrome, Edge, Brave, Opera and Vivaldi: from the [Chrome Web Store](https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd). Edge and Opera may first ask whether to allow extensions from there.
+   - Firefox 140 or newer: from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/finishbell/).
 
 Chrome, Edge and Brave then open a page that says what is passed on. Nothing is watched until you agree there. Firefox asks while installing.
 

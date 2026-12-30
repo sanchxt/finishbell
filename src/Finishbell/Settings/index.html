@@ -54,6 +54,7 @@ section > p { color: var(--soft); margin-bottom: 22px; max-width: 52ch; }
 .more.on { grid-template-rows: 1fr; }
 .more p { padding: 0 18px 14px 62px; }
 .more .row { padding: 2px 18px 14px 62px; min-height: 0; color: var(--ink); font-size: 14px; border: 0; }
+.stores { display: grid; gap: 6px; }
 .more .pick, .more .pick + .row { color: var(--ink); font-size: 14px; border-top: 1px solid var(--line); }
 .more .pick + .row { padding: 14px 18px; }
 .note { color: var(--faint); font-size: 12.5px; padding: 0 4px; max-width: 60ch; }
@@ -241,7 +242,7 @@ function liveGroup() {
   }
   draw(); more.append(inner); return el("div", { className: "group" }, row("Live page for my phone", "Progress, time left and the newest frame, from this PC straight to your phone.", toggle(S.phoneView, "Live page for my phone", async (v) => { await save({ phoneView: v }); draw(); more.classList.toggle("on", v) })), more)
 }
-const browserHelp = () => el("div", { className: "row" }, el("div", {}, el("small", {}, "This switch lets the extension talk to Finishbell. To add it in Chrome, Edge or Brave: open the extensions page, switch on Developer mode, choose “Load unpacked” and pick this folder. Firefox keeps it only until it is closed, from about:debugging, until a signed one is out.")), button("Open folder", () => call("folder-extension")))
+const browserHelp = () => el("div", { className: "row" }, el("div", {}, el("small", {}, "This switch lets the extension talk to Finishbell. Add it once in each browser. Edge, Brave and Opera take it from the Chrome store too. The store opens in your default browser.")), el("div", { className: "stores" }, button("Chrome store", () => call("store", { of: "chrome" })), button("Firefox add-ons", () => call("store", { of: "firefox" }))))
 function tools(only, list = TOOLS) {
   const g = el("div", { className: "group" })
   const absent = []

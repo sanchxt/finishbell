@@ -50,7 +50,7 @@ finishbell timer 10m Tea
 **And the rest**
 - Music from any app or browser tab, with lyrics if you want them.
 - Scenes: save a set of windows and bring them all back at once.
-- A shelf for files, timers, and a [browser extension](docs/apps.md#the-browser-extension).
+- A shelf for files, timers, and a [browser extension](docs/apps.md#the-browser-extension) for [Chrome, Edge and Brave](https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd) and for [Firefox](https://addons.mozilla.org/firefox/addon/finishbell/).
 
 | | |
 | --- | --- |

@@ -61,6 +61,7 @@ sealed class Browsers(Hub hub)
     static readonly string[] Chromium = [@"Software\Google\Chrome", @"Software\Microsoft\Edge", @"Software\Chromium", @"Software\BraveSoftware\Brave-Browser", @"Software\Vivaldi"];
     static string Dir => Path.Combine(Settings.Home, "browser"); static string FileOf(bool fox) => Path.Combine(Dir, fox ? "firefox.json" : "chromium.json");
     public static string Extension => Path.Combine(AppContext.BaseDirectory, "browser");
+    public const string ChromeStore = "https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd", FirefoxStore = "https://addons.mozilla.org/firefox/addon/finishbell/";
     static IEnumerable<(string Key, bool Fox)> Keys() => Chromium.Select(k => ($@"{k}\NativeMessagingHosts\{Name}", false)).Append(($@"Software\Mozilla\NativeMessagingHosts\{Name}", true));
     public static bool On { get { try { return Keys().Any(k => { using var r = Registry.CurrentUser.OpenSubKey(k.Key); return r?.GetValue("") is string f && f.Equals(FileOf(k.Fox), StringComparison.OrdinalIgnoreCase) && File.Exists(f); }); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; } } }
     public static void Connect(bool on)

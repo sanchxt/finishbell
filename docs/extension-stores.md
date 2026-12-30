@@ -31,11 +31,16 @@ The item exists: its ID is `ciooakcehnonjbenmoejnldgbpaaiomd`, and the app knows
 4. Make a [release of the app](releases.md) with it. Without it the extension from the store cannot connect, and the reviewer would see it fail.
 5. Fill in the texts below and submit.
 
-## After it is accepted
+## The links
 
-Put the two links in `docs/apps.md`, in the README and in the help text in Settings (`browserHelp` in `src/Finishbell/Settings/index.html`), in place of the steps for adding it by hand.
+- https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd
+- https://addons.mozilla.org/firefox/addon/finishbell/
 
-For a new version: raise `version` in `addons/browser/manifest.json`, run `python stores.py`, and upload both packages. A change in what is passed on also has to go into `welcome.html`, the privacy policy, the Firefox part of the manifest and the answers below.
+They are in the README, in `docs/apps.md` and in `src/Finishbell/Services/Browsers.cs`, for the buttons in Settings. They work once each store has accepted the extension.
+
+## A new version
+
+Raise `version` in `addons/browser/manifest.json`, run `python stores.py`, and upload both packages. A change in what is passed on also has to go into `welcome.html`, the privacy policy, the Firefox part of the manifest and the answers below.
 
 ## Texts for both
 

@@ -83,7 +83,7 @@ static class SettingsWindow
             case "copy": Clip.Set(_h, Hub.Str(body, "text") ?? ""); break;
             case "sound": if (Hub.Str(body, "name") is { } sound && Chime.Known(sound)) Chime.Play(sound, Hub.Str(body, "moment") switch { "ask" => Moment.Ask, "failed" => Moment.Failed, _ => Moment.Done }); break;
             case "folder": Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { Settings.Home } }); break;
-            case "folder-extension": Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { Browsers.Extension } }); break;
+            case "store": Process.Start(new ProcessStartInfo(Hub.Str(body, "of") == "firefox" ? Browsers.FirefoxStore : Browsers.ChromeStore) { UseShellExecute = true }); break;
             case "close": Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;
             case "ready": Show(); break;
         }

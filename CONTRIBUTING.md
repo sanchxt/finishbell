@@ -22,6 +22,8 @@ You need Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 
 Use `tests/dev.sh` while you work. The test copy keeps its settings in `.scratch` and can't reach your real agent settings. It can run beside an installed Finishbell, but both sit in the same spot, so move one.
 
+To try a change to the browser extension, switch on **Browser extension** in Settings > Connections and load `addons/browser` yourself. In Chrome: `chrome://extensions`, **Developer mode**, **Load unpacked**. In Firefox: `about:debugging`, **This Firefox**, **Load Temporary Add-on**, then pick `manifest.json`. Firefox forgets it when it closes.
+
 ## Where things are
 
 | | |
