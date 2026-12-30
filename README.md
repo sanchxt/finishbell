@@ -5,6 +5,7 @@
 
 <p align="center">
 <a href="https://github.com/sanchxt/finishbell/releases/latest"><b>Download</b></a> ·
+<a href="https://finishbell.eravue.com">Website</a> ·
 <a href="docs/features.md">Everything it does</a> ·
 <a href="CONTRIBUTING.md">Contribute</a> ·
 <a href="https://github.com/sanchxt/finishbell/issues/new/choose">Report a problem</a> ·
