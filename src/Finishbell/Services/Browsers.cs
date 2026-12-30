@@ -56,7 +56,7 @@ sealed class Browsers(Hub hub)
 
     const string Name = "app.finishbell.browser", Gecko = "extension@finishbell.local";
     /// <summary>The extension from our own folder. Each store gives it a name of its own, which belongs here too: see docs/extension-stores.md.</summary>
-    static readonly string[] Ids = ["fmgfmknnecncfgplegdkiabhockdakej"];
+    static readonly string[] Ids = ["fmgfmknnecncfgplegdkiabhockdakej", "ciooakcehnonjbenmoejnldgbpaaiomd"];
     /// <summary>Brave, Vivaldi, Opera and Arc look where Chrome looks; Zen, LibreWolf and Waterfox where Firefox looks.</summary>
     static readonly string[] Chromium = [@"Software\Google\Chrome", @"Software\Microsoft\Edge", @"Software\Chromium", @"Software\BraveSoftware\Brave-Browser", @"Software\Vivaldi"];
     static string Dir => Path.Combine(Settings.Home, "browser"); static string FileOf(bool fox) => Path.Combine(Dir, fox ? "firefox.json" : "chromium.json");

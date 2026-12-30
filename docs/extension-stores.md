@@ -22,7 +22,7 @@ The name `extension@finishbell.local` can never be changed after this.
 
 ## Chrome
 
-The store gives the extension a name (an ID) of its own, and the app only talks to names it knows. So the app has to learn it first:
+The item exists: its ID is `ciooakcehnonjbenmoejnldgbpaaiomd`, and the app knows it from version 0.2.0 on. This is how that was done, for another store or another account. The store gives the extension a name (an ID) of its own, and the app only talks to names it knows. So the app has to learn it first:
 
 1. Register at the [developer dashboard](https://chrome.google.com/webstore/devconsole). There is a fee, paid once, and the account needs two-step verification.
 2. **Add new item**, upload `finishbell-chrome-….zip`, and stop there. Copy the item ID, 32 letters. Do not submit it yet.
@@ -66,7 +66,7 @@ For a new version: raise `version` in `addons/browser/manifest.json`, run `pytho
 >
 > Not affiliated with the makers of the sites named here.
 
-**Category:** Chrome: Workflow & Planning, or the closest one it offers. Firefox: Download Management, and Alerts & Updates.
+**Category:** Chrome: Workflow & Planning. Firefox: Download Management, and Alerts & Updates.
 
 **Support and home page:** https://github.com/sanchxt/finishbell and https://github.com/sanchxt/finishbell/issues
 
@@ -98,6 +98,8 @@ For a new version: raise `version` in `addons/browser/manifest.json`, run `pytho
 **Data it uses.** Tick **Web history** (which chat site, and titles of tabs), **User activity** (downloads and uploads, and watching requests) and **Website content** (progress on a page the user follows). Chrome wants this told even though it only goes to an app on the same PC. Then tick all three promises below it; they are true.
 
 ## For the reviewer, in both stores
+
+Chrome's field, under **Test instructions**, holds only 500 characters: steps 1 to 4, shortened.
 
 > The extension needs the free Finishbell app on Windows 11. No account is needed.
 >
