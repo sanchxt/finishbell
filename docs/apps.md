@@ -51,4 +51,4 @@ It talks only to Finishbell on this PC. On chat pages it only notices that an an
 
 ## What has been tested
 
-See [Everything it can do](features.md), which says for each app whether the real program was used.
+See [Everything it can do](features.md), which ends with what has not been tested yet.

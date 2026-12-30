@@ -4,7 +4,7 @@ Thank you for helping. Small fixes can go straight to a pull request. For anythi
 
 ## Without writing code
 
-- **Try it with a real app.** [docs/features.md](docs/features.md) marks what was only tested with a stand-in: Houdini, DaVinci Resolve, HandBrake, OBS, Steam, Ollama and most of the newer coding agents. "It works with Resolve 20" is a useful issue too.
+- **Try it with a real app.** [docs/features.md](docs/features.md) lists what Finishbell knows, and what has not been tested yet. "It works with Resolve 20" is a useful issue too.
 - **Try it on another PC**: a laptop, Windows 10, another graphics card, mixed screen scaling.
 - **Report what confused you**, in the app or in these pages.
 

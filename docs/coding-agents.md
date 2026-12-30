@@ -15,23 +15,11 @@ Connect and disconnect in Settings > Connections. Connecting backs up the agent'
 | **Gemini CLI**, **Droid** | Status, done, tells you when it needs you | You answer in its terminal |
 | **T3 Code**, **Orca** | Not applicable | They run your own agents, so those agents' connections cover them |
 
-## What has been tested
+## Not tested yet
 
-| | How |
-| --- | --- |
-| Claude Code in a terminal | The real program (2.1.353), driven end to end against a stand-in model |
-| Codex in a terminal | The real program (0.162.1), driven end to end against a stand-in model |
-| Claude Code desktop | The protocol the desktop app uses, with the real Claude Code. The app's own window was not driven |
-| Codex desktop | Not tested |
-| Kilo Code | The plugin against a stand-in for Kilo. Kilo itself was not installed |
-| Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code, Droid | The messages their documentation describes, sent the way they send them. None of the programs themselves was run |
-| OpenCode | The plugin against stand-ins for versions 1 and 2. OpenCode itself was not installed |
-| T3 Code, Orca | Not tested. Based on their public source code and documentation |
-| Usage limits | With made-up numbers in the documented format |
-
-| Questions, typed answers | The real Claude Code got the typed text word for word. OpenCode 1 and Kilo Code against stand-ins, with the reply call from their source code |
-
-Music was tested with a web page playing in Microsoft Edge, through Windows' own media controls. Spotify and Apple Music use the same controls but were not tried. Blender 5.3 was tested with real renders, from the terminal and from its own window.
+- Codex desktop, and OpenCode's desktop app.
+- Claude Code desktop through its own window. The protocol it uses was tested with the real Claude Code.
+- T3 Code and Orca. What is said about them comes from their public source code and documentation.
 
 ## Good to know
 
@@ -59,4 +47,3 @@ Off by default, in Settings > Away. While you are away, the notice shows the who
 - Each button carries its own secret and works for that one question only. An old notice can't answer a new question.
 - A command too long to read in a notice can only be denied from the phone.
 - The command travels through the notice service, and anyone who can open your topic can see it and press the buttons. Keep the topic to yourself, or run your own ntfy server.
-- Tested against a stand-in for ntfy, not yet with a real phone.

@@ -1,5 +1,5 @@
 name: I tried it with a real app
-description: Tell me whether something that was only tested with a stand-in works for you.
+description: Tell me how Finishbell works with an app or agent you use.
 labels: [documentation]
 body:
   - type: input

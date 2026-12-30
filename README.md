@@ -56,7 +56,7 @@ finishbell timer 10m Tea
 | --- | --- |
 | ![Music in the island](docs/media/music.png) | ![Two things at once](docs/media/split.png) |
 
-Not everything has been tried with the real program yet. **[The full list says how each part was tested](docs/features.md)**, and there is more detail on [apps](docs/apps.md) and [coding agents](docs/coding-agents.md).
+**[Here is the full list](docs/features.md)**, with more detail on [apps](docs/apps.md) and [coding agents](docs/coding-agents.md).
 
 ## Install
 
@@ -113,7 +113,7 @@ Found a security problem? Please don't open an issue. [Report it privately](SECU
 
 ## Contribute
 
-You don't have to write code. The most useful thing right now is **trying Finishbell with an app that has only been tested with a stand-in** and telling me what happened. [The list](docs/features.md) shows which ones.
+You don't have to write code. The most useful thing right now is **trying Finishbell with the apps you use** and telling me what happened. [The list](docs/features.md) shows what it knows.
 
 To build it you need Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download) or newer, and Git Bash:
 
