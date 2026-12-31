@@ -17,7 +17,7 @@ You need Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 | `./build.sh` | A development build |
 | `./publish.sh` | The real thing: `dist/app` and `dist/FinishbellSetup.exe` |
 | `./shaders.sh` | Only after changing `island.hlsl` |
-| `python stores.py` | The browser extension, packed for the [stores](docs/extension-stores.md) |
+| `python stores.py` | The browser extension, packed for the browser stores |
 | `tests/dev.sh` | Builds and starts a test copy. Needs Python |
 
 Use `tests/dev.sh` while you work. The test copy keeps its settings in `.scratch` and can't reach your real agent settings. It can run beside an installed Finishbell, but both sit in the same spot, so move one.

@@ -30,7 +30,7 @@ Finishbell reads what these apps already show or write down. It installs nothing
 1. In Finishbell, Settings > Connections, switch on **Browser extension**.
 2. Add the extension in each browser you use:
    - Chrome, Edge, Brave, Opera and Vivaldi: from the [Chrome Web Store](https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd). Edge and Opera may first ask whether to allow extensions from there.
-   - Firefox 140 or newer: from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/finishbell/).
+   - Firefox 140 or newer: coming soon. Mozilla is still reviewing it.
 
 Chrome, Edge and Brave then open a page that says what is passed on. Nothing is watched until you agree there. Firefox asks while installing.
 

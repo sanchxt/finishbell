@@ -51,7 +51,7 @@ finishbell timer 10m Tea
 **And the rest**
 - Music from any app or browser tab, with lyrics if you want them.
 - Scenes: save a set of windows and bring them all back at once.
-- A shelf for files, timers, and a [browser extension](docs/apps.md#the-browser-extension) for [Chrome, Edge and Brave](https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd) and for [Firefox](https://addons.mozilla.org/firefox/addon/finishbell/).
+- A shelf for files, timers, and a [browser extension](docs/apps.md#the-browser-extension) for [Chrome, Edge and Brave](https://chromewebstore.google.com/detail/finishbell/ciooakcehnonjbenmoejnldgbpaaiomd) (Firefox is coming soon).
 
 | | |
 | --- | --- |
@@ -95,7 +95,7 @@ Out of the box the app makes no internet connections of its own. Four things do,
 - **Phone notices** go through [ntfy](https://ntfy.sh) or a server of your own, and leave out file and project names unless you allow them. Answering from the phone is a separate switch, because the command itself then travels too.
 - **GitHub builds** are asked for through your own `gh` program, only after you push.
 - **Lyrics** come from [lrclib.net](https://lrclib.net). The song's title, artist, album and length are sent there, for music apps only, never for browser tabs.
-- **Updates**: once a day it can look for a new version. Nothing about you is sent, and only an update signed with the right key is installed.
+- **Updates**: once a day it can look for a new version. Nothing about you is sent, and only an update signed with the right key is installed. [How it works](docs/updates.md).
 
 The live page for the phone is served by your PC to your own network, never through the internet. It is off until you switch it on. It is not encrypted, so leave it off on networks you share with strangers.
 

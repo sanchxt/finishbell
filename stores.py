@@ -2,8 +2,7 @@
 
 Both packages hold the same files. Only the manifest differs, because each browser complains about the other's fields:
   chrome   without "key" (the store gives a name of its own and refuses ours the first time) and without Firefox's part
-  firefox  without "key", the service worker and the lowest Chrome version
-What to do with them is in docs/extension-stores.md."""
+  firefox  without "key", the service worker and the lowest Chrome version"""
 import copy, json, pathlib, zipfile
 
 root = pathlib.Path(__file__).resolve().parent; src = root / "addons" / "browser"; out = root / "dist" / "stores"
