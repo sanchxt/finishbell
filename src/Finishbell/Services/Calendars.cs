@@ -18,7 +18,7 @@ sealed record Event(string Title, DateTime Start, DateTime End, bool AllDay, str
 sealed class Calendars(Hub hub, Settings set)
 {
     sealed class Source { public required string Url; public string Name = ""; public string? Tag; public List<Ics.Item>? Items; public string Problem = ""; public DateTime Next; public bool Busy; }
-    static string File => Path.Combine(Settings.Home, "calendars.dat"); static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
+    static string File => Path.Combine(Settings.Data, "calendars.dat"); static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
     readonly HttpClient _http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, MaxAutomaticRedirections = 5 }) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 32 << 20 };
     readonly List<Source> _all = []; List<Event> _soon = []; DateTime _looked; bool _dirty = true;
     const int Most = 8;

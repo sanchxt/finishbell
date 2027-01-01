@@ -53,13 +53,15 @@ python tests/risk.py
 
 - **Calm first.** One or two things at a time, and a thin line when there is nothing.
 - **White on black.** Colour comes only from people's own content, and red only when something failed.
-- **It never takes focus** and never approves anything by itself. There is no "always allow", on purpose.
+- **It never takes focus**, except for the search and a text field somebody clicks, and never approves anything by itself. There is no "always allow", on purpose.
 - **Nothing goes online by itself.** A feature that needs the internet is off until someone switches it on, and says what it sends.
 - **Light at rest.** If it watches something, measure what that costs.
 
-Left out on purpose: a mascot, chat, notes, dictation, a launcher and a clipboard list.
+Left out on purpose: a mascot, chat, notes, dictation and a clipboard list.
 
 The open card shows the time, the weather and the next event, and small pop-ups say what just changed. They are there for a glance: each has its own switch, and none of them should grow into an app of its own.
+
+The search opens only when asked for, and its list of files is in memory only while it is open. Whatever is added to it has to answer within the time of a key press.
 
 ## Sending a change
 

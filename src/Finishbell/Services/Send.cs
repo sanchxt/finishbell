@@ -228,7 +228,7 @@ sealed class Send(Hub hub, Settings set, Shelf shelf, Func<nint> window, Action<
     {
         // Only what was announced, once, and in the size that was announced.
         var b = await Ui(() => l.Batches.GetValueOrDefault(id) is { } x && at >= 0 && at < x.Files.Length && x.Files[at].Size == size && x.Started.Add(at) ? x : null); if (b == null) { await w.No(409, "That file was not announced, or it is already here"); return; }
-        var f = b.Files[at]; string folder = Folder(), part = Path.Combine(folder, $"~{Live.NewKey()[..8]}.finishbell"); long got = 0; await Ui(() => { l.Busy++; return 0; }); string what = b.Files.Length == 1 ? f.Name : $"{b.Files.Length} files from your phone";
+        var f = b.Files[at]; string folder = Folder(f.Name), part = Path.Combine(folder, $"~{Live.NewKey()[..8]}.finishbell"); long got = 0; await Ui(() => { l.Busy++; return 0; }); string what = b.Files.Length == 1 ? f.Name : $"{b.Files.Length} files from your phone";
         void Show(bool now) { if (!now && DateTime.UtcNow - b.Said < TimeSpan.FromMilliseconds(200)) return; b.Said = DateTime.UtcNow; double p = b.Total == 0 ? 0 : Math.Min(.99, b.Done / (double)b.Total); hub.Post(() => hub.Upsert(b.Job, new() { ["title"] = what, ["detail"] = b.Files.Length == 1 ? "From your phone" : f.Name, ["icon"] = "phone", ["progress"] = p })); }
         try
         {
@@ -244,7 +244,7 @@ sealed class Send(Hub hub, Settings set, Shelf shelf, Func<nint> window, Action<
             await Ui(() =>
             {
                 b.Ready++; b.Last = to; if (set.Shelf) shelf.Put(to); if (b.Ready < b.Files.Length) return 0;
-                hub.Upsert(b.Job, new() { ["title"] = b.Files.Length == 1 ? Path.GetFileName(to) : what, ["detail"] = "", ["note"] = "From your phone", ["open"] = to, ["state"] = "done" }); l.Batches.Remove(id); return 0;
+                hub.Upsert(b.Job, new() { ["title"] = b.Files.Length == 1 ? Path.GetFileName(to) : what, ["detail"] = "", ["note"] = "From your phone", ["open"] = to, ["state"] = "done" }); l.Batches.Remove(id); Reveal(to); return 0;
             });
             await w.Say(200, []);
         }
@@ -270,6 +270,10 @@ sealed class Send(Hub hub, Settings set, Shelf shelf, Func<nint> window, Action<
         string stem = s.Split('.')[0].TrimEnd().ToUpperInvariant(); if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" || stem.Length == 4 && stem[..3] is "COM" or "LPT" && (char.IsDigit(stem[3]) || stem[3] is '¹' or '²' or '³')) s = "_" + s;
         if (s.Length > 120) { string e = Path.GetExtension(s); if (e.Length > 20) e = ""; int cut = 120 - e.Length; if (char.IsHighSurrogate(s[cut - 1])) cut--; s = s[..cut].TrimEnd('.', ' ') + e; } return s;
     }
+    static readonly HashSet<string> Films = new(StringComparer.OrdinalIgnoreCase) { ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".hevc", ".mts" };
+    public string Folder(string name) { if (set.SendPhotos.Length == 0 || !FileList.IsPicture(name) && !Films.Contains(Path.GetExtension(name))) return Folder(); Directory.CreateDirectory(set.SendPhotos); return set.SendPhotos; }
+    /// <summary>Shows what arrived, when that is switched on.</summary>
+    void Reveal(string file) { if (!set.SendOpen) return; Log.Write("shows " + file); if (Environment.GetEnvironmentVariable("FINISHBELL_TEST") != "1") System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")); }
     public string Folder() => set.SendFolder.Length > 0 ? set.SendFolder : Path.Combine(Watch.Downloads(), App.Name);
     public static string Size(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.0} GB" : b >= 1 << 20 ? $"{b >> 20} MB" : $"{Math.Max(b > 0 ? 1 : 0, b >> 10)} KB";
 

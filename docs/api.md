@@ -30,7 +30,7 @@ finishbell fail export --detail "Out of disk space"
 
 ## From code
 
-A small HTTP server listens on `127.0.0.1` only. The port and a secret token are in `%LOCALAPPDATA%\Finishbell\api.json`. Send the token as `Authorization: Bearer <token>`. Requests that come from a web page are refused.
+A small HTTP server listens on `127.0.0.1` only. The port and a secret token are in `%LOCALAPPDATA%\Finishbell\api.json`, which stays there even when the app's data is kept in another folder. Send the token as `Authorization: Bearer <token>`. Requests that come from a web page are refused.
 
 ```python
 import json, os, urllib.request
@@ -71,6 +71,7 @@ With Transformers: `from finishbell.huggingface import FinishbellCallback`, then
 | `GET /v1/scenes` | Lists the scenes and says which one is open |
 | `POST /v1/scenes` | `{"op": "open", "name": "Work"}`. `op` is `save`, `open`, `close`, `rename` (with `to`) or `delete` |
 | `POST /v1/open` | Opens the island. `{"focus": "job:export"}` picks what it shows |
+| `POST /v1/search` | Opens the search. `{"text": "invoice"}` types something into it |
 
 Fields of an activity. Only `id` matters; send the rest when they change.
 

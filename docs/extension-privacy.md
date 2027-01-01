@@ -28,7 +28,7 @@ The chat sites are chatgpt.com, claude.ai, gemini.google.com, aistudio.google.co
 
 The extension keeps your switches, in the browser. Nothing else.
 
-The app keeps the names of the last 40 things that finished, in `%LOCALAPPDATA%\Finishbell\history.json` on your PC, so it can tell you what happened while you were away. You can delete that file while the app is closed.
+The app keeps the names of the last 40 things that finished, in `history.json` in its data folder on your PC (`%LOCALAPPDATA%\Finishbell`, unless you chose another), so it can tell you what happened while you were away. You can delete that file while the app is closed.
 
 ## Who gets it
 

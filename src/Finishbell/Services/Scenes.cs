@@ -31,8 +31,8 @@ static class Scenes
 {
     sealed record Seen(nint H, string Exe, string? AppId, string Title, string State, RECT Rect, string? Folder);
     sealed record Screen(nint H, RECT Area, RECT Work);
-    static string Dir => Path.Combine(Settings.Home, "scenes");
-    static string LastFile => Path.Combine(Settings.Home, "last-scene.json");
+    static string Dir => Path.Combine(Settings.Data, "scenes");
+    static string LastFile => Path.Combine(Settings.Data, "last-scene.json");
     static string FileOf(string name) => Path.Combine(Dir, name + ".json");
     static int _busy;
 
@@ -76,7 +76,7 @@ static class Scenes
 
     /// <summary>Not a name anyone can give a scene, so it never gets in the way of one.</summary>
     public const string Aside = "?before";
-    static string KeptFile => Path.Combine(Settings.Home, "windows.json"); static string AsideFile => Path.Combine(Settings.Home, "windows-before.json");
+    static string KeptFile => Path.Combine(Settings.Data, "windows.json"); static string AsideFile => Path.Combine(Settings.Data, "windows-before.json");
     /// <summary>Which visit the kept windows are from, or null.</summary>
     public static (string? Visit, DateTime At)? Kept() { try { return File.Exists(KeptFile) ? (JsonSerializer.Deserialize(File.ReadAllText(KeptFile), Json.Default.Scene)?.Visit, File.GetLastWriteTimeUtc(KeptFile)) : null; } catch (Exception e) when (e is IOException or JsonException) { return null; } }
     public static void SetAside() { try { File.Move(KeptFile, AsideFile, true); } catch (IOException e) { Log.Write("windows: " + e.Message); } }

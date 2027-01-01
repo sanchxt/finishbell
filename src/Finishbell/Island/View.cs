@@ -18,6 +18,7 @@ interface IActions
     void ThenMenu(Job j); void MissedSeen(); void SceneOpen(string name); void SceneSave(); void SceneClose(); IReadOnlyList<string> SceneNames { get; } string? SceneNow { get; }
     (bool Plugged, int Percent)? Battery { get; } (string Mark, string Title, string Detail)? Sky { get; } IReadOnlyList<Event> Soon { get; }
     Send Sender { get; }
+    void Choose(Found f, How how); void Drag(string file); (ID2D1Bitmap? Picture, bool None) Icon(Found f, int size); void Search();
     float[] Levels { get; }
     ID2D1Bitmap? Art(MediaState m); ID2D1Bitmap? Preview(string path);
     Color4 Tint { get; }
@@ -76,6 +77,8 @@ sealed partial class View(Hub hub, Settings set, IActions act)
     float TopOf(float h) => Low ? CanvasH - set.OffsetY - h : set.OffsetY;
 
     public void Dirty() => _dirty = true;
+    /// <summary>Works out now where everything goes, for something that cannot wait for the next frame.</summary>
+    public void Settle() => Arrange();
     public bool IsDirty => _dirty;
     /// <summary>Whether this activity was visible in the open card, so closing it counts as having seen it.</summary>
     public bool WasShown(string key) => _heroes.TryGetValue(key, out var h) && h.Wanted || (key == "agents" && _paneKey is "card:agents" or "card:idle");
@@ -126,7 +129,8 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         string key; Vector2 size; Action<Rect> draw; float radius; bool hasBubble = false; Secondary = null;
         bool vol = _volUntil > DateTime.UtcNow;
 
-        if (Open)
+        if (Open && Finding) { key = "find"; size = FindSize(Finder!); radius = 30; draw = FindCard; }
+        else if (Open)
         {
             var f = Focused();
             var others = _slots.Where(s => s.Key != f.Key).Take(3).ToList();
@@ -178,7 +182,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         bool gone = Suppressed || (key == "idle" && set.Idle == "hidden" && !Hovering);
         bool growing = size.X * size.Y > _w.Target * _h.Target;
         // Opening has a little life in it; closing is quicker and settles without a wobble.
-        var (resp, damp) = calm ? (0.2, 1.0) : growing ? (0.42, 0.74) : (0.36, 0.86);
+        var (resp, damp) = calm ? (0.2, 1.0) : key == "find" ? (0.26, 1.0) : growing ? (0.42, 0.74) : (0.36, 0.86); // the search changes with every letter, so it must not wobble
         if (_w.Target != size.X || _h.Target != size.Y) { _w.To(size.X, resp, damp); _h.To(size.Y, resp * (growing ? 1.04 : 0.92), Math.Min(1, damp + 0.04)); _r.To(radius, resp, 1); }
         bool idle = key == "idle";
         _split.To(hasBubble ? 1 : 0, calm ? 0.2 : hasBubble ? 0.5 : 0.34, calm ? 1 : hasBubble ? 0.68 : 0.95);
@@ -191,7 +195,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
 
         // Asking for attention is done with light, not colour: a highlight circles the edge while someone
         // waits on you, and passes once when something finishes. Failure is the only thing that is red.
-        bool asking = _slots.Count > 0 && _slots[0].Kind == Kind.Request, failed = _say is { P: Phase.Failed } && key != "volume" && !key.StartsWith("pop:");
+        bool asking = _slots.Count > 0 && _slots[0].Kind == Kind.Request, failed = _say is { P: Phase.Failed } && key is not ("volume" or "find") && !key.StartsWith("pop:");
         _glowColour = failed ? Ui.Red : Ui.White;
         _glow.To(failed ? 0.5 : asking ? 0.05 : 0, 0.5, 1);
         _asking = asking; _beam.To(asking ? (Open ? 0.55 : 0.9) : 0, 0.6, 1);

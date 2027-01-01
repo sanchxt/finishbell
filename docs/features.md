@@ -74,6 +74,33 @@ The same list is in Settings > Features, with what is switched on for you.
 
 Apple Music tells Windows that its position can't be changed. Finishbell therefore moves the slider in Apple Music's own window, which may be minimised but must be open.
 
+## Search
+
+Press Ctrl+Shift+Space, click the magnifier on the open island, or right-click the tray icon. Settings > Search changes the keys and switches off any part of it.
+
+| | |
+| --- | --- |
+| Apps and open windows | Also by their first letters, or with a letter wrong |
+| Files and folders | On all drives inside or fixed to this PC, by name. Words in any order, and a word may be from the folder. Yours come first, those of Windows, programs and tools last |
+| Pictures | As pictures, the newest first |
+| Words inside documents | From the index Windows keeps, so only where Windows looks |
+| Sums and units | `18% of 2400`, `5 miles in km`. Enter copies the answer |
+| Actions | `timer 10 tea`, mute, lock, stay awake, your scenes, and the pages of Windows settings |
+| The web | The last line, with Google, Bing or DuckDuckGo. Nothing is sent before you choose it |
+
+| Key | |
+| --- | --- |
+| Enter | Opens it |
+| Ctrl+Enter | Shows it in its folder |
+| Ctrl+C, Ctrl+Shift+C | Copies the file, or where it is |
+| Ctrl+Shift+Enter | Runs an app as administrator |
+| Right arrow | Looks inside a folder. Typing a path does the same |
+| Tab | Changes between everything, apps, files, folders and images |
+
+A file can also be dragged out, put on the shelf or sent to the phone. What you open moves up the next time you type the same letters.
+
+The first search reads the names on your drives once, in the background. That takes a minute or so on an SSD several on a large hard disk and longer if it is busy, and you can search meanwhile. After that Windows' own log of changes keeps the list right. A drive where that log is switched off is read again every 12 hours. Network drives and USB sticks are not searched.
+
 ## At a glance
 
 What the island shows when you open it and nothing is running. Each has its own switch in Settings > Open card.
@@ -104,7 +131,7 @@ Off until you switch it on in Settings > Sending. Scan the code on the island wi
 
 | | |
 | --- | --- |
-| From the phone | Photos, files, text and links. Files go to Downloads\Finishbell, or a folder you choose, and onto the file shelf if it is on. Text waits on the island until you copy it |
+| From the phone | Photos, files, text and links. Files go to Downloads\Finishbell, or a folder you choose, and onto the file shelf if it is on. Photos and videos can have a folder of their own, and the folder can open by itself when everything is here. Text waits on the island until you copy it |
 | From the PC | Drop files on the island, pick them, send them from the shelf, or add what you copied |
 | The link | Secret, for one phone, and gone after 10 minutes without a transfer, or as long as you choose |
 | Asking first | If you like, accept or decline each time, with the names in front of you |
@@ -125,6 +152,7 @@ Both have to be on the same network, and what you send is not encrypted on the w
 | Sounds | Off until you switch them on. Five of its own, or the ones from Windows, each with a version for done, needs you and failed. Mute them for a while or until you unmute, in Settings > Island or by right-clicking the island or the tray icon |
 | Scenes | Save, open and close a set of windows |
 | Timers | From the island or a terminal |
+| Your data | Settings, lists and the log can be kept on any drive or folder: Settings > About. What is there already is moved along |
 | Updates | From the tray menu, from Settings, or by itself once nothing is running. Signed, and undone if something goes wrong half way |
 
 ## Not tested yet
@@ -132,6 +160,6 @@ Both have to be on the same network, and what you send is not encrypted on the w
 - Spotify and other music players, and agents running inside Orca or T3 Code.
 - `aerender`, the After Effects command line.
 - A real sleep or shutdown at the end of a job, a real shutdown being held, and an agent going on by itself after a usage limit.
-- The live page, and sending, with a real phone through the Windows firewall.
-- The pop-ups for brightness and the charger on a real laptop, and headphones that really connect. They were tested with stand-ins.
+- The live page with a real phone through the Windows firewall.
+- The pop-ups for brightness and the charger on a real laptop. They were tested with stand-ins.
 - Four of the rules that say what a command would do: download and run, encoded PowerShell, shadow copies, and switching Defender off. Their examples alone set off Windows Defender.

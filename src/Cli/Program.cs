@@ -12,6 +12,8 @@ using System.Threading;
 static class Program
 {
     public static readonly string Home = Environment.GetEnvironmentVariable("FINISHBELL_HOME") is string h && h.Length > 0 ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Finishbell");
+    /// <summary>The app may keep its things in another folder, and leaves a note where.</summary>
+    public static string Data { get { try { string f = Path.Combine(Home, "data-folder.txt"); if (File.Exists(f) && File.ReadAllText(f).Trim() is string d && Directory.Exists(d)) return d; } catch { } return Home; } }
 
     static int Main(string[] a)
     {
@@ -155,7 +157,7 @@ static class Program
     /// <summary>Runs the status line the user had before, so theirs keeps showing exactly as it did.</summary>
     static void PreviousStatusLine(string input)
     {
-        string f = Path.Combine(Home, "statusline.json"); if (!File.Exists(f)) return;
+        string f = Path.Combine(Data, "statusline.json"); if (!File.Exists(f)) return;
         var m = Regex.Match(File.ReadAllText(f), "\"command\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""); if (!m.Success) return;
         string cmd = Regex.Unescape(m.Groups[1].Value); string bash = Environment.GetEnvironmentVariable("CLAUDE_CODE_GIT_BASH_PATH") ?? @"C:\Program Files\Git\bin\bash.exe";
         var si = File.Exists(bash) ? new ProcessStartInfo(bash, "-c \"" + cmd.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"") : new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"" + cmd.Replace("\"", "\\\"") + "\"");
@@ -435,7 +437,7 @@ static class Shell
 
     static int After()
     {
-        try { var m = Regex.Match(File.ReadAllText(Path.Combine(Program.Home, "settings.json")), "\"trackAfterSeconds\"\\s*:\\s*(\\d+)"); if (m.Success) return Math.Max(1, int.Parse(m.Groups[1].Value)); }
+        try { var m = Regex.Match(File.ReadAllText(Path.Combine(Program.Data, "settings.json")), "\"trackAfterSeconds\"\\s*:\\s*(\\d+)"); if (m.Success) return Math.Max(1, int.Parse(m.Groups[1].Value)); }
         catch (IOException) { } catch (UnauthorizedAccessException) { } catch (OverflowException) { }
         return 20;
     }

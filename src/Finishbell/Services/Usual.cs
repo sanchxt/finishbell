@@ -12,7 +12,7 @@ namespace Finishbell.Services;
 sealed class Usual
 {
     const int Keep = 8, MaxKeys = 400;
-    static string FileName => Path.Combine(Settings.Home, "usual.json");
+    static string FileName => Path.Combine(Settings.Data, "usual.json");
     readonly Dictionary<string, List<double>> _all = []; readonly List<string> _order = []; string _salt = "";
     public bool On = true;
 

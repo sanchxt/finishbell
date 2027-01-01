@@ -1,5 +1,6 @@
 """Files and text between the PC and a phone, with this script as the phone. In tests it listens on this PC only. usage: send.py"""
 import hashlib, http.client, urllib.error, urllib.parse, shutil, threading, socket
+import shutil
 from mw import *
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(ROOT, ".scratch", "send"); shutil.rmtree(S, ignore_errors=True); os.makedirs(S); IN = os.path.join(S, "in"); ok = lambda n, v, x="": print(("PASS " if v else "FAIL ") + n, "" if v else x, flush=True)
 def phone(method, path, body=None, who="127.0.0.2", headers=None, url=None):
@@ -51,6 +52,8 @@ sets(sendAsk=True); got = []; T = lambda *f: threading.Thread(target=lambda: got
 t = T(("one.txt", b"1"), ("two.txt", b"2")); t.start(); ok("asks first", until(lambda: note("sendask")) and "2 files" in note("sendask")["title"] and [r[1] for r in note("sendask")["rows"]] == ["one.txt", "two.txt", "Save them"], note("sendask")); ok("accept", tap("note:sendask", "note:sendask:yes")); t.join(5); ok("then it may", got and got[0][0] == 200, got); got.clear(); t = T(("no.txt", b"1")); t.start(); until(lambda: note("sendask")); tap("note:sendask", "noteoff:sendask"); t.join(5); ok("decline", got and got[0][0] == 403 and note("sendask") is None, got); sets(sendAsk=False)
 # The shelf
 sets(shelf=True); give(("shelf.txt", b"1")); ok("lands on the shelf too, when that is on", until(lambda: note("shelf")) and note("shelf")["title"] == "shelf.txt", note("shelf")); sets(shelf=False)
+# Photos somewhere else, and showing what arrived
+PH = os.path.join(S, "phone-photos"); sets(sendPhotos=PH, sendOpen=True); give(("Beach.HEIC", b"1"), ("clip.mov", b"2"), ("list.pdf", b"3")); ok("photos and videos in their own folder", os.path.exists(os.path.join(PH, "Beach.HEIC")) and os.path.exists(os.path.join(PH, "clip.mov")) and os.path.exists(os.path.join(IN, "list.pdf")), os.listdir(PH) if os.path.isdir(PH) else "no folder"); ok("and shown once", until(lambda: open(os.path.join(HOME, "log.txt"), encoding="utf-8").read().count("shows ") == 1)); sets(sendPhotos="", sendOpen=False); shutil.rmtree(PH, ignore_errors=True)
 # The end
 old = URL; call("POST", "/v1/send", {"op": "end"}); ok("closed: nobody answers", phone("GET", "now", url=old)[0] == 0 and send() is None); link(); ok("a new link, and the old one stays dead", URL != old and phone("GET", "now", url=old)[0] == 404); [phone("GET", "now", url=old, who="127.0.0.6") for _ in range(25)]; ok("an old page left open does not lock anyone out", phone("GET", "", who="127.0.0.6")[0] == 200)
 wrong = URL[:-9] + "%08x/"; [phone("GET", "now", url=wrong % i, who="127.0.0.7") for i in range(22)]; ok("guessing does", phone("GET", "now", url=wrong % 99, who="127.0.0.7")[0] == 0); call("POST", "/v1/send", {"op": "end"})

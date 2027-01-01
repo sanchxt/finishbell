@@ -37,7 +37,11 @@ sealed class Shelf(Hub hub, Settings set, Func<nint> window)
     /// <summary>Hands the files to Windows' own drag and drop. Returns when they are dropped or the drag is given up.</summary>
     public void DragOut(string id)
     {
-        Show(); var l = Of(id); if (l.Count == 0) return; nint o = Data(l); if (o == 0) return;
+        Show(); Drag(Of(id));
+    }
+    public void Drag(List<string> l)
+    {
+        if (l.Count == 0) return; nint o = Data(l); if (o == 0) return;
         // Copy and link only: a program that would move them must not take the originals away.
         try { _ = OleInitialize(0); SHDoDragDrop(window(), o, 0, 1 | 4, out _); } finally { Marshal.Release(o); }
     }

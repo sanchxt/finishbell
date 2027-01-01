@@ -30,7 +30,7 @@ static class Then
 /// <summary>Brings the island back if it ever crashes, but gives up when it keeps crashing.</summary>
 static class Recover
 {
-    static string FileName => Path.Combine(Settings.Home, "crashes.txt");
+    static string FileName => Path.Combine(Settings.Data, "crashes.txt");
     public static void Arm()
     {
         // This covers errors in our own code. A crash inside a graphics driver ends the process before anything here can run;

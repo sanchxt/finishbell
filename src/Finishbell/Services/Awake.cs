@@ -73,7 +73,7 @@ sealed class Awake(Hub hub, Settings set, Func<bool> answersByPhone)
 /// </summary>
 static class Lid
 {
-    static string FileName => Path.Combine(Settings.Home, "lid.txt"); static bool _on, _bad;
+    static string FileName => Path.Combine(Settings.Data, "lid.txt"); static bool _on, _bad;
     static Guid _sub = new("4F971E89-EEBD-4455-A8DE-9E59040E7347"), _id = new("5CA83367-6E45-459F-A27B-476B1D01C936");
 
     public static void Ignore()

@@ -18,7 +18,7 @@ sealed class Host : IDisposable
     readonly nint _inst = Win.GetModuleHandleW(null);
     public nint Canvas { get; private set; }
     public nint Input { get; private set; }
-    Gpu? _gpu; Ui? _ui; readonly TypeBox _type; double _escAfter;
+    Gpu? _gpu; Ui? _ui; readonly TypeBox _type; TypeBox? _search; double _escAfter, _findAt; bool _had; readonly Find _find;
     MONITORINFOEX _mon; float _scale = 1; nint _monHandle; int _ox, _oy; float _middle; // the canvas's corner on the screen, and the island's middle inside it
     readonly System.Collections.Concurrent.ConcurrentQueue<Action> _queue = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -34,15 +34,15 @@ sealed class Host : IDisposable
     // Frame timing, readable through the API for testing
     public readonly double[] FrameMs = new double[4096]; public long Frames; public double PaintMs;
 
-    public Host(Hub hub, Settings set, Func<Host, IActions> actions)
+    public Host(Hub hub, Settings set, Find find, Func<Host, IActions> actions)
     {
-        _hub = hub; _set = set; _act = actions(this); _view = new View(hub, set, _act);
+        _hub = hub; _set = set; _act = actions(this); _find = find; _view = new View(hub, set, _act) { Finder = find };
         _proc = Proc;
         var cls = new WNDCLASSEX { cbSize = Marshal.SizeOf<WNDCLASSEX>(), style = 8, lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_proc), hInstance = _inst, hCursor = Environment.GetEnvironmentVariable("FINISHBELL_CURSOR") is { } cf ? Win.LoadCursorFromFileW(cf) : Win.LoadCursorW(0, 32512), lpszClassName = Marshal.StringToHGlobalUni("FinishbellIsland") };
         Win.RegisterClassExW(ref cls);
         Input = Win.CreateWindowExW(Win.EX_TOPMOST | Win.EX_TOOLWINDOW | Win.EX_NOACTIVATE | Win.EX_LAYERED, "FinishbellIsland", "Finishbell", Win.WS_POPUP, 0, 0, 1, 1, 0, 0, _inst, 0);
         Win.SetLayeredWindowAttributes(Input, 0, 1, 2);
-        _type = new TypeBox(Input, _inst, set) { Send = () => { if (Typing is { } q) _view.Typed(q); }, Leave = () => { if (Typing is { } q) Type(q, false); } };
+        _type = new TypeBox(Input, _inst, set) { Send = () => { if (Typing is { } q) _view.Typed(q); }, Leave = () => { if (Typing is { } q) Type(q, false); }, Changed = (q, t) => ((Request)q).Draft = t };
         hub.Changed += _view.Dirty;
         hub.Announce += (k, t, p) => { if (!_view.Open) _view.Announce(k, t, p); };
         Place();
@@ -131,16 +131,48 @@ sealed class Host : IDisposable
         if (on && q.Typing) { _type.Take(); return; }
         q.Typing = on; _view.Pinned = true; if (on) q.Expires = q.Asked.AddSeconds(570); else { _escAfter = _clock.Elapsed.TotalSeconds + 0.6; } _view.Dirty();
     }
+    // ---- the search ----
+
+    public TypeBox? SearchBox => _search;
+    /// <summary>Opens the search with the cursor in it, or closes it when it is open already.</summary>
+    public void Search(string text = "", bool toggle = true)
+    {
+        if (_view.Suppressed || !_set.Search) return; if (_find.On) { if (toggle) Close(); else { _find.Type(text); _search!.Say(text); } return; }
+        _search ??= new TypeBox(Input, _inst, _set, true) { Hint = "Search this PC", Send = () => Choose(How.Open), Leave = Close, Changed = (_, t) => _find.Type(t), Key = SearchKey };
+        OpenCard(true); _view.Hovering = false; _find.Start(text); _findAt = _clock.Elapsed.TotalSeconds; _had = false; _view.Dirty(); _view.Settle(); PlaceSearch(); _search.Take();
+    }
+    void Choose(How how) { if (_find.Now is { } f) _act.Choose(f, how); }
+    public bool SearchKey(int k, bool ctrl, bool shift)
+    {
+        var f = _find.Now; switch (k)
+        {
+            case -1 or -2: _view.FindScroll(k == -1 ? -1 : 1); return true;
+            case 0x26: _view.FindMove(0, -1); return true; case 0x28: _view.FindMove(0, 1); return true; case 0x21: _view.FindMove(0, _find.Grid ? -3 : -6); return true; case 0x22: _view.FindMove(0, _find.Grid ? 3 : 6); return true;
+            case 0x25 when _find.Grid && !shift && !ctrl: _view.FindMove(-1, 0); return true; case 0x27 when _find.Grid && !shift && !ctrl: _view.FindMove(1, 0); return true;
+            case 0x27 when f is { Sort: Sort.Folder } && !shift && !ctrl && _search!.AtEnd: string p = f.What.TrimEnd('\\') + "\\"; _search.Say(p); return true;
+            case 0x09: _view.FindKind(shift ? -1 : 1); return true;
+            case 0x0D when ctrl && shift: Choose(f is { Sort: Sort.App } ? How.Admin : How.Show); return true; case 0x0D when ctrl: Choose(How.Show); return true;
+            case 0x43 when ctrl && shift: Choose(How.CopyPath); return true; case 0x43 when ctrl && !_search!.Selected && f != null: Choose(How.Copy); return true;
+        }
+        return false;
+    }
+    void PlaceSearch()
+    {
+        if (_search == null) return; if (!_find.On || !_view.Open || _view.Suppressed) { _search.Follow(null, "", default, _scale); return; } var a = _view.Field; int S(float v) => (int)MathF.Round(v * _scale);
+        bool there = _clock.Elapsed.TotalSeconds - _findAt > 0.5; _search.Follow(_find, _find.Text, new() { L = _ox + S(a.X), T = _oy + S(a.Y), R = _ox + S(a.X + a.Width), B = _oy + S(a.Y + a.Height) }, _scale, there || !_wasMoving && _view.Main.Width > View.FindW - 4 ? (byte)255 : (byte)0);
+    }
+
     void PlaceType()
     {
-        if (Typing is not { } q) { _type.Follow(null, default, _scale); return; } if (_wasMoving && !_type.Shown || Find("typebox") is not { } h) return; // the card settles first
-        int S(float v) => (int)MathF.Round(v * _scale); _type.Follow(q, new() { L = _ox + S(h.Area.X), T = _oy + S(h.Area.Y), R = _ox + S(h.Area.X + h.Area.Width), B = _oy + S(h.Area.Y + h.Area.Height) }, _scale);
+        PlaceSearch();
+        if (Typing is not { } q || _find.On) { _type.Follow(null, "", default, _scale); return; } if (_wasMoving && !_type.Shown || Find("typebox") is not { } h) return; // the card settles first
+        int S(float v) => (int)MathF.Round(v * _scale); _type.Follow(q, q.Draft, new() { L = _ox + S(h.Area.X), T = _oy + S(h.Area.Y), R = _ox + S(h.Area.X + h.Area.Width), B = _oy + S(h.Area.Y + h.Area.Height) }, _scale);
     }
 
     /// <summary>Other always-on-top windows can climb over us; this quietly climbs back.</summary>
     public void Raise()
     {
-        Win.SetWindowPos(Canvas, -1, 0, 0, 0, 0, 0x13); if (_view.Goal.Width > 0) Win.SetWindowPos(Input, -1, 0, 0, 0, 0, 0x13); _type.Raise();
+        Win.SetWindowPos(Canvas, -1, 0, 0, 0, 0, 0x13); if (_view.Goal.Width > 0) Win.SetWindowPos(Input, -1, 0, 0, 0, 0, 0x13); _type.Raise(); _search?.Raise();
     }
 
     // ---- loop ----
@@ -214,7 +246,7 @@ sealed class Host : IDisposable
             _enterAt = -1;
             if (_inside && _set.HoverOpens && !_view.Open) OpenCard(false);
         }
-        if (_leaveAt >= 0 && now - _leaveAt > 0.32) { _leaveAt = -1; if (!_inside && _view.Open && !_view.Pinned && !Blocked) Close(); }
+        if (_leaveAt >= 0 && now - _leaveAt > 0.32 && !_find.On) { _leaveAt = -1; if (!_inside && _view.Open && !_view.Pinned && !Blocked) Close(); }
         if (_down && !_carry && !_held && !_moved && now - _downTime > 0.55)
         {
             _held = true; // press and hold goes to wherever this is coming from
@@ -224,11 +256,19 @@ sealed class Host : IDisposable
         {
             // Never taking focus means no focus-lost event, so look at the buttons directly while pinned.
             bool click = (Win.GetAsyncKeyState(1) & 1) != 0, esc = (Win.GetAsyncKeyState(0x1B) & 1) != 0;
+            if (_find.On)
+            {
+                // Like a menu: a click anywhere else, or another window coming to the front, closes it.
+                bool mine = _search is { Focused: true }; if (mine) _had = true; else if (_had && Win.GetForegroundWindow() is not 0 and var fg && fg != Input && !_down) { Close(); return; }
+                if (esc && !mine || click && !_inside && !_down && !Over(_search!.Window)) Close(); return;
+            }
             if (Typing != null || now < _escAfter) return; // the text field has its own Esc, and a click elsewhere may be to look something up
             if (esc || (click && !_inside && !_down)) { if (Blocked) { if (esc) _act.Release((Request)_view.Primary!.Value.Ref!); } else Close(); }
         }
-        if (_justAnswered >= 0 && now - _justAnswered > 0.5) { _justAnswered = -1; if (!_inside && _view.Open && !Blocked) Close(); } // the next question may already be here
+        if (_justAnswered >= 0 && !_find.On && now - _justAnswered > 0.5) { _justAnswered = -1; if (!_inside && _view.Open && !Blocked) Close(); } // the next question may already be here
     }
+
+    static bool Over(nint w) { Win.GetCursorPos(out var p); return Win.GetWindowRect(w, out var r) && p.X >= r.L && p.X < r.R && p.Y >= r.T && p.Y < r.B; }
 
     /// <summary>An unanswered request holds the card open until it is answered, passed on or expires.</summary>
     bool Blocked => _view.Primary is { Kind: Kind.Request } && _set.OpenOnRequest;
@@ -240,10 +280,14 @@ sealed class Host : IDisposable
         _view.Open = true; _view.Pinned |= pinned; _view.Dirty();
     }
 
-    public void Close()
+    public void Close() => Close(true);
+    /// <param name="back">Whether the keyboard goes back to where it was before the search.</param>
+    public void Close(bool back)
     {
+        if (_search != null) _search.GiveBack = back;
         if (!_view.Open) return;
-        foreach (var k in _hub.Slots().Select(s => s.Key).ToList()) if (_view.WasShown(k)) { if (k == "away") _act.MissedSeen(); else _hub.MarkSeen(k); }
+        if (_find.On) { _find.End(); _escAfter = _clock.Elapsed.TotalSeconds + 0.6; PlaceSearch(); _view.Dirty(); if (Blocked) return; } // a question that came meanwhile gets its turn
+        else foreach (var k in _hub.Slots().Select(s => s.Key).ToList()) if (_view.WasShown(k)) { if (k == "away") _act.MissedSeen(); else _hub.MarkSeen(k); }
         _view.Open = false; _view.Pinned = false; _view.Focus = null; _view.ScrubTo = null; _view.Dirty(); _hub.Untell("check"); // an answer to a question, not something to keep
     }
 
@@ -274,7 +318,7 @@ sealed class Host : IDisposable
                 case Win.WM_RBUTTONUP: _act.Menu(); return 0;
                 case Win.WM_MOUSEWHEEL:
                     float d = (short)((w >> 16) & 0xFFFF) / 120f;
-                    if (_view.ScrollRequest(-d * 40)) return 0;
+                    if (_view.FindScroll(d) || _view.ScrollRequest(-d * 40)) return 0;
                     if (_set.ScrollVolume && _view.Primary is not { Kind: Kind.Request }) _view.ShowVolume(_act.Volume(d * 0.02f));
                     return 0;
                 case Win.WM_DISPLAYCHANGE or Win.WM_DPICHANGED: Post(() => Place()); break;
@@ -300,10 +344,11 @@ sealed class Host : IDisposable
             if (_carry) { if (_moved) Carry(sp); return; }
             if (_downHit is { } id && Find(id) is { Scrub: { } sc } h) { sc(Math.Clamp((p.X - h.Area.X) / h.Area.Width, 0, 1)); return; }
             if (_moved && _downHit is { } file && file.StartsWith("note:shelf:", StringComparison.Ordinal) && DragOut != null) { _down = false; _downHit = null; _ui!.Pressed = null; Win.ReleaseCapture(); DragOut(file[11..]); _view.Dirty(); return; }
+            if (_moved && _find.On && _downHit is { } row && row.StartsWith("find:") && int.TryParse(row[5..], out int n) && n < _find.Rows.Count) { if (_find.Rows[n] is { IsFile: true } x) { _down = false; _downHit = null; _ui!.Pressed = null; Win.ReleaseCapture(); _act.Drag(x.What); } return; }
             if (_moved && !_held && _downHit is null && !_view.Open && _view.Primary is { Kind: Kind.Media }) _view.Drag(d.X, true);
             return;
         }
-        var hit = HitAt(p); if (hit != _ui!.Hover) { _ui.Hover = hit; _view.Dirty(); }
+        var hit = HitAt(p); if (hit != _ui!.Hover) { _ui.Hover = hit; if (_find.On && hit != null && hit.StartsWith("find:") && int.TryParse(hit[5..], out int at) && at < _find.Rows.Count) _find.At = at; _view.Dirty(); }
     }
 
     Hit? Find(string id) { foreach (var h in _ui!.Hits) if (h.Id == id) return h; return null; }
@@ -336,5 +381,5 @@ sealed class Host : IDisposable
         _view.Dirty();
     }
 
-    public void Dispose() { _type.Dispose(); _ui?.Dispose(); _gpu?.Dispose(); Win.DestroyWindow(Canvas); Win.DestroyWindow(Input); }
+    public void Dispose() { _type.Dispose(); _search?.Dispose(); _ui?.Dispose(); _gpu?.Dispose(); Win.DestroyWindow(Canvas); Win.DestroyWindow(Input); }
 }

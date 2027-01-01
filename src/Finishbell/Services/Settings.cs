@@ -53,15 +53,21 @@ sealed class Settings
     public string WeatherUnit { get; set; } = "auto";      // "c", "f", or what this country uses
     public bool Calendar { get; set; } public int CalendarHours { get; set; } = 24; public int CalendarCount { get; set; } = 2; // the links themselves are in calendars.dat
     public bool Send { get; set; } public string SendFolder { get; set; } = ""; // files and text between this PC and a phone; "" is Downloads\Finishbell
+    public string SendPhotos { get; set; } = ""; public bool SendOpen { get; set; } // another folder for photos and videos; show what arrived in its folder
     public int SendMinutes { get; set; } = 10; public bool SendAsk { get; set; } // how long a link works; ask before every file that comes in
     public bool PopVolume { get; set; } = true; public bool PopBrightness { get; set; } = true; public bool PopMic { get; set; } = true; public bool PopPower { get; set; } = true; public bool PopBluetooth { get; set; } = true;
     public int PopLow { get; set; } = 20;                  // say so when the battery falls to this many percent; 0 never
     public double PopSeconds { get; set; } = 2; public bool HideWindowsVolume { get; set; } // Windows has no switch for its own volume pop-up
+    public bool Search { get; set; } = true; public string SearchKeys { get; set; } = "Ctrl+Shift+Space"; // opens the search from anywhere
+    public bool SearchFiles { get; set; } = true; public bool SearchInside { get; set; } = true; public bool SearchSums { get; set; } = true; public bool SearchDo { get; set; } = true; public bool SearchLearn { get; set; } = true; // files and folders, words in documents, calculating, settings and actions, what you usually choose
+    public string SearchWeb { get; set; } = "google"; public List<string> SearchSkip { get; set; } = []; // "google", "bing", "duckduckgo" or ""; folders that are left out
     public bool Welcomed { get; set; }
 
     [JsonIgnore] public static string Home { get; } = Environment.GetEnvironmentVariable("FINISHBELL_HOME") is { Length: > 0 } h
         ? h : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Finishbell");
-    static string File => Path.Combine(Home, "settings.json");
+    /// <summary>Where everything else is kept. Usually the same folder, but the user may choose another.</summary>
+    [JsonIgnore] public static string Data { get; internal set; } = Home;
+    static string File => Path.Combine(Data, "settings.json");
 
     public static Settings Load()
     {
@@ -71,7 +77,7 @@ sealed class Settings
 
     public void Save()
     {
-        Directory.CreateDirectory(Home);
+        Directory.CreateDirectory(Data);
         var tmp = File + ".tmp";
         System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json.Default.Settings));
         System.IO.File.Move(tmp, File, true);
@@ -91,8 +97,8 @@ static class Log
         {
             lock (L)
             {
-                Directory.CreateDirectory(Settings.Home);
-                var f = Path.Combine(Settings.Home, "log.txt");
+                Directory.CreateDirectory(Settings.Data);
+                var f = Path.Combine(Settings.Data, "log.txt");
                 if (new FileInfo(f) is { Exists: true, Length: > 512 * 1024 }) File.Move(f, f + ".old", true);
                 File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {s}\n");
             }

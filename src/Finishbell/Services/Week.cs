@@ -10,7 +10,7 @@ namespace Finishbell.Services;
 sealed class Week(Hub hub, Settings set)
 {
     const int KeepDays = 70;
-    static string FileName => Path.Combine(Settings.Home, "week.json");
+    static string FileName => Path.Combine(Settings.Data, "week.json");
     readonly SortedDictionary<string, Dictionary<string, long>> _days = new(StringComparer.Ordinal); bool _dirty;
 
     public void Load()

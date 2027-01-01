@@ -48,6 +48,10 @@ finishbell timer 10m Tea
 - Follows Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Kilo Code and others.
 - Lets you read the whole command and allow or deny it, for the agents that support it. Nothing is ever approved without you.
 
+**Finds anything on your PC**
+- Press Ctrl+Shift+Space and type a few letters: apps, files, folders, pictures and open windows, on every drive, in the time of a key press.
+- The same line does sums and units, starts a timer, opens Windows settings and looks inside documents.
+
 **Everyday things, each with its own switch**
 - Open it for the time, date and battery, the weather, and your next event with a button to join the meeting.
 - Send files, photos and text between your phone and your PC by scanning a code. Nothing to install on the phone.
@@ -87,9 +91,10 @@ Made for Windows 11. Windows 10 should work but has not been tested.
 | Drag sideways | Next or previous track |
 | Ctrl and drag | Moves it, along the top or bottom of any screen |
 | Ctrl+Alt+M | Opens it from anywhere |
+| Ctrl+Shift+Space | Searches this PC. You can choose other keys |
 | Ctrl+Alt+Y, Ctrl+Alt+N | Allow or deny, while a request is showing |
 
-It hides when something is fullscreen, and never takes your keyboard unless you click into its text field.
+It hides when something is fullscreen, and never takes your keyboard unless you click into its text field or open the search.
 
 You can also [show your own scripts in the island](docs/api.md).
 
@@ -104,6 +109,8 @@ Out of the box the app makes no internet connections of its own. Six things do, 
 - **Your calendar** is read from the private link you paste, every 15 minutes, straight from Google, Outlook or wherever it lives. The link is kept encrypted on your PC.
 - **Updates**: once a day it can look for a new version. Nothing about you is sent, and only an update signed with the right key is installed. [How it works](docs/updates.md).
 
+**Search** works on your PC alone. The names and dates of your files are kept in a list in the app's data folder, and in memory only while you search. No file is opened for it. The last line can search the web: choosing it opens your browser, and nothing is sent while you type.
+
 The live page for the phone, and sending files to and from it, work between your PC and your phone on your own network, never through the internet. Both are off until you switch them on. They are not encrypted, so leave them off on networks you share with strangers.
 
 At rest it uses less than 0.6% of one processor core and 24 MB of memory, [measured on one PC](docs/performance.md).
@@ -112,7 +119,7 @@ At rest it uses less than 0.6% of one processor core and 24 MB of memory, [measu
 
 [Open an issue](https://github.com/sanchxt/finishbell/issues/new/choose) and pick the form that fits:
 
-- **Something is broken.** Say what you did, what you expected and what happened. The version is in Settings > About, and the log is at `%LOCALAPPDATA%\Finishbell\log.txt`.
+- **Something is broken.** Say what you did, what you expected and what happened. The version is in Settings > About, and **Open folder** there shows the log, `log.txt`.
 - **An app or agent you'd like to see in it**, or any other idea.
 
 Please search the [open issues](https://github.com/sanchxt/finishbell/issues) first. Read through the log and your screenshots before you post them: they can show file names, commands and folders.

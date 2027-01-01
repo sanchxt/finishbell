@@ -67,7 +67,7 @@ static class Connect
     /// </summary>
     static List<string> ComfyDirs()
     {
-        var l = new List<string>(); string known = Path.Combine(Settings.Home, "comfyui.txt"), test = Environment.GetEnvironmentVariable("FINISHBELL_TOOLS_ROOT") ?? "";
+        var l = new List<string>(); string known = Path.Combine(Settings.Data, "comfyui.txt"), test = Environment.GetEnvironmentVariable("FINISHBELL_TOOLS_ROOT") ?? "";
         void Try(string? d) { try { if (d is { Length: > 3 } && File.Exists(Path.Combine(d, "main.py")) && Directory.Exists(Path.Combine(d, "custom_nodes")) && Directory.Exists(Path.Combine(d, "comfy")) && !l.Contains(Path.GetFullPath(d), StringComparer.OrdinalIgnoreCase)) l.Add(Path.GetFullPath(d)); } catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { } }
         try { if (File.Exists(known)) foreach (var d in File.ReadAllLines(known)) Try(d); } catch (IOException) { }
         int before = l.Count;
@@ -302,11 +302,11 @@ static class Connect
 
     static void StatusLine(bool on)
     {
-        if (on == HasStatusLine()) return; var keep = Path.Combine(Settings.Home, "statusline.json");
+        if (on == HasStatusLine()) return; var keep = Path.Combine(Settings.Data, "statusline.json");
         if (on)
             Edit(ClaudeFile, o =>
             {
-                Directory.CreateDirectory(Settings.Home); File.WriteAllText(keep, (o["statusLine"] ?? new JsonObject()).ToJsonString());
+                Directory.CreateDirectory(Settings.Data); File.WriteAllText(keep, (o["statusLine"] ?? new JsonObject()).ToJsonString());
                 var next = o["statusLine"]?.DeepClone() as JsonObject ?? new JsonObject { ["type"] = "command" };
                 next["command"] = $"\"{Helper.Replace('\\', '/')}\" hook statusline"; o["statusLine"] = next;
             });
@@ -338,7 +338,7 @@ static class Connect
         bool exists = File.Exists(file); var raw = exists ? File.ReadAllBytes(file) : []; var (text, enc) = Decode(raw); string nl = text.Contains("\r\n") || !exists && !file.EndsWith("bashrc", StringComparison.Ordinal) ? "\r\n" : "\n";
         string kept = string.Concat(System.Text.RegularExpressions.Regex.Split(text, "(?<=\n)").Where(l => !l.Contains(Mark, StringComparison.Ordinal))), next = kept;
         if (line != null) next = kept + (kept.Length > 0 && !kept.EndsWith('\n') ? nl : "") + line + nl; if (next == text) return;
-        if (exists) { var dir = Path.Combine(Settings.Home, "backups"); Directory.CreateDirectory(dir); File.Copy(file, Path.Combine(dir, $"{Path.GetFileName(Path.GetDirectoryName(file))}-{Path.GetFileName(file)}.{DateTime.Now:yyyyMMdd-HHmmssfff}.bak"), false); }
+        if (exists) { var dir = Path.Combine(Settings.Data, "backups"); Directory.CreateDirectory(dir); File.Copy(file, Path.Combine(dir, $"{Path.GetFileName(Path.GetDirectoryName(file))}-{Path.GetFileName(file)}.{DateTime.Now:yyyyMMdd-HHmmssfff}.bak"), false); }
         else Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         if (next.Trim().Length == 0 && line == null) { if (exists && kept.Length == 0) File.Delete(file); else File.WriteAllBytes(file, enc.GetBytes(next)); }
         else try { File.WriteAllBytes(file, enc.GetBytes(next)); } catch { if (exists) File.WriteAllBytes(file, raw); throw; }
@@ -367,7 +367,7 @@ static class Connect
 
         if (exists)
         {
-            var dir = Path.Combine(Settings.Home, "backups"); Directory.CreateDirectory(dir);
+            var dir = Path.Combine(Settings.Data, "backups"); Directory.CreateDirectory(dir);
             File.Copy(file, Path.Combine(dir, $"{Path.GetFileName(Path.GetDirectoryName(file))}-{Path.GetFileName(file)}.{DateTime.Now:yyyyMMdd-HHmmssfff}.bak"), false);
         }
         else Directory.CreateDirectory(Path.GetDirectoryName(file)!);

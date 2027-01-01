@@ -15,7 +15,7 @@ sealed class Entry
 /// <summary>Notices when nobody is at the PC, and keeps what finished in the meantime for when they are back.</summary>
 sealed class Away(Hub hub, Settings set)
 {
-    static string FileName => Path.Combine(Settings.Home, "history.json");
+    static string FileName => Path.Combine(Settings.Data, "history.json");
     List<Entry> _all = []; DateTime _since; public bool Gone { get; private set; }
     /// <summary>For tests: pretend the last input was this many seconds ago.</summary>
     public double? Pretend;

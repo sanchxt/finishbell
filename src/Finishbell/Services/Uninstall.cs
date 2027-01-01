@@ -42,9 +42,8 @@ static class Uninstall
             }
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
         File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Finishbell.lnk"));
-        foreach (var d in new[] { Path.Combine(Settings.Home, "update"), Path.Combine(dir, ".update") }) try { if (Directory.Exists(d)) Directory.Delete(d, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        foreach (var f in new[] { "api.json", "settings.json", "statusline.json", "log.txt", "history.json", "last-scene.json", "crashes.txt", "usual.json", "running.dat", "windows.json", "windows-before.json", "lid.txt" }) try { File.Delete(Path.Combine(Settings.Home, f)); } catch (IOException) { }
-        try { Directory.Delete(Path.Combine(Settings.Home, "webview"), true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        foreach (var d in new[] { Path.Combine(dir, ".update") }) try { if (Directory.Exists(d)) Directory.Delete(d, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        DataFolder.Clear(Settings.Data, false); DataFolder.Clear(Path.Combine(Settings.Home, "until-it-is-back"), true); foreach (var f in new[] { "api.json", "data-folder.txt", "data-move.txt" }) try { File.Delete(Path.Combine(Settings.Home, f)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
         // Only files the installer wrote are removed, then folders if that left them empty. This program goes last, from a helper that waits for it.
         var files = File.ReadAllLines(marker).Append(Marker).Select(f => Path.Combine(dir, f)).Concat(Directory.GetFiles(dir, "*.replaced-*", SearchOption.AllDirectories)).ToList();

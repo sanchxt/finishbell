@@ -34,6 +34,22 @@ Reading the taskbar takes about 25 ms of this app and as much of Explorer, so it
 
 Task Manager's "Memory" column shows the app's own figure.
 
+## Search
+
+Measured on 1 January 2027 on the same PC, with 4.2 million names from three of its four drives.
+
+| | |
+| --- | --- |
+| An answer while typing | 14 to 62 ms, 211 ms for a single letter |
+| The list is ready after opening the search | 0.2 s |
+| Reading an SSD for the first time | 49 s for the system drive |
+| Reading hard disks for the first time | 12 s and 359 s. The fourth drive, busy with other work, was still being read after half an hour |
+| Memory while searching | about 350 MB with the whole list, and up to about 680 MB while drives are read for the first time |
+| Memory after closing it | about 30 MB more than before the first search |
+| The list on the disk | 214 MB |
+
+At rest this version and 0.2.1, side by side, used the same share of the processor.
+
 ## Without a graphics card
 
 In a virtual machine or over some remote desktops, Windows draws in software. The island still works, but costs about 95% of one core while it is moving. At rest it is as cheap as above.

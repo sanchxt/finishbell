@@ -28,7 +28,7 @@ sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
     public static bool Possible => Feed.Length > 0 && Key.Length > 0;
 
     static string App => AppContext.BaseDirectory.TrimEnd('\\');
-    static string Folder => Path.Combine(Settings.Home, "update");
+    static string Folder => Path.Combine(Settings.Data, "update");
     static string File => Path.Combine(Folder, Setup);
     /// <summary>One word and a sentence, left by the installer for whichever copy runs next.</summary>
     static string Result => Path.Combine(Folder, "result.txt");

@@ -144,6 +144,7 @@ main h2 { font-size: 17px; margin: 28px 0 10px; }
 .s3 div { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; } .s3 div span { text-align: center; font-weight: 600; font-size: 13px; padding: 7px; border-radius: 17px; background: #ffffff24; } .s3 div span + span { background: #f2f2f2; color: #000; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 @media (max-height: 600px) { .stage { height: 172px; margin-bottom: 12px; } .page h1 { font-size: 32px; } .foot { padding: 16px 0 24px; } }
+  .acts { align-items: center }
 </style>
 
 <div class="app" id="app" hidden>
@@ -321,7 +322,52 @@ function sending() {
     el("div", { className: "row" }, el("div", {}, el("b", {}, "Try it"), msg), button("Show the code", async () => { const r = await call("send"); msg.className = r.ok ? "" : "err"; msg.textContent = r.ok ? "It is on the island now." : r.data?.error ? r.data.error + "." : off })),
     flag("sendAsk", "Ask before each file", "Off: whoever scans the code can send files until the link ends. On: you accept or decline, with the names in front of you."),
     row("The link ends after", "Each transfer starts the time again. You can end it earlier on the island.", seg("The link ends after", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"]], S.sendMinutes, (x) => save({ sendMinutes: x }))),
-    el("div", { className: "row" }, el("div", {}, el("b", {}, "Files from the phone go to"), where), el("div", { className: "acts" }, back, button("Open", () => call("folder", { of: "send" })), button("Change", folder)))))
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Files from the phone go to"), where), el("div", { className: "acts" }, back, button("Open", () => call("folder", { of: "send" })), button("Change", folder))), photos(),
+    flag("sendOpen", "Show what arrived", "Opens the folder with the new files in it, once all of them are here.")))
+}
+function photos() {
+  const where = el("small", {}), acts = el("div", { className: "acts" }), box = el("div", { className: "row" }, el("div", {}, el("b", {}, "Photos and videos go to"), where), acts)
+  const to = async (path) => { await save({ sendPhotos: path }); draw() }
+  const draw = () => { where.textContent = S.sendPhotos || "The same folder."; acts.replaceChildren(...S.sendPhotos ? [button("Same folder", () => to("")), button("Open", () => call("folder", { of: "photos" }))] : [], button("Choose", async () => { const r = await call("pick-folder"); if (r.ok && r.data?.path) await to(r.data.path) })) }
+  draw(); return box
+}
+
+function searching() {
+  const keys = el("span", {}), note = el("small", {}), change = button("Change", () => listen()), count = el("small", {}), say = el("small", {}, "On the island. Arrows choose, Enter opens, Esc closes.")
+  const draw = () => { keys.replaceChildren(...S.searchKeys.split("+").map((k) => el("kbd", {}, k))); note.className = S.searchTaken ? "err" : ""; note.textContent = S.searchTaken ? "Another program has these keys. Choose others." : "From anywhere, except while something fills the whole screen." }
+  const listen = () => {
+    change.textContent = "Cancel"; note.className = ""; note.textContent = "Press the keys together, with Ctrl or Alt."; const stop = () => { removeEventListener("keydown", on, true); change.textContent = "Change"; change.onclick = listen; draw() }
+    const on = async (e) => {
+      e.preventDefault(); e.stopPropagation(); if (e.key === "Escape") return stop(); const k = e.code === "Space" ? "Space" : /^Key[A-Z]$/.test(e.code) ? e.code[3] : /^Digit\d$/.test(e.code) ? e.code[5] : /^F\d+$/.test(e.code) ? e.code : null; if (!k) return
+      if (!e.ctrlKey && !e.altKey && k[0] !== "F" || k.length === 1 && e.ctrlKey && !e.altKey && !e.shiftKey) { note.textContent = "Other programs need those. Add Ctrl, Alt or Shift."; return }
+      await save({ searchKeys: [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+") }); stop()
+    }
+    addEventListener("keydown", on, true); change.onclick = stop
+  }
+  const list = el("div", {}), skips = () => list.replaceChildren(...S.searchSkip.map((p) => el("div", { className: "row" }, el("div", {}, el("b", {}, p)), button("Remove", async () => { await save({ searchSkip: S.searchSkip.filter((x) => x !== p) }); skips() }))))
+  const forget = el("small", {}, "What you open moves up the next time you type the same."); draw(); skips(); count.textContent = "Kept up to date by itself. If something is missing, have them read again."
+  return [el("div", { className: "group" }, ...under("search", "Search this PC", "Apps, files, folders, settings and more, in one line on the island.",
+      el("div", { className: "row" }, el("div", {}, el("b", {}, "Keyboard shortcut"), note), el("div", { className: "acts" }, keys, change)),
+      el("div", { className: "row" }, el("div", {}, el("b", {}, "Try it"), say), button("Search", async () => { const r = await call("search", {}); if (!r.ok) { say.className = "err"; say.textContent = off } })))),
+    el("div", { className: "group" }, ...under("searchFiles", "Files and folders", "On all drives in this PC. Yours first, those of Windows and of programs last.", list,
+        row("Leave out a folder", "Nothing in it is found.", button("Choose", async () => { const r = await call("pick-folder"); if (r.ok && r.data?.path) { await save({ searchSkip: [...S.searchSkip, r.data.path] }); skips() } })),
+        el("div", { className: "row" }, el("div", {}, el("b", {}, "The list of names"), count), button("Read again", async () => { const r = await call("search", { op: "again" }); count.className = r.ok ? "" : "err"; count.textContent = r.ok ? "It is read again the next time you search." : off }))),
+      flag("searchInside", "Words inside documents", "Uses the index Windows already keeps, so it finds what Windows has indexed."), flag("searchSums", "Sums and units", "18% of 2400, 5 miles in km. Enter copies the answer."), flag("searchDo", "Settings and actions", "Windows settings, timer 10 tea, mute, lock, your scenes."),
+      el("div", { className: "row" }, el("div", {}, el("b", {}, "Put what I use first"), forget), el("div", { className: "acts" }, button("Forget", async () => { const r = await call("search", { op: "forget" }); forget.textContent = r.ok ? "Forgotten." : off }), toggle(S.searchLearn, "Put what I use first", (v) => save({ searchLearn: v }))))),
+    el("div", { className: "group" }, row("Web search", "Nothing is sent until you choose it.", seg("Web search", [["google", "Google"], ["bing", "Bing"], ["duckduckgo", "DuckDuckGo"], ["", "Off"]], S.searchWeb, (x) => save({ searchWeb: x })))),
+    el("p", { className: "note" }, "The names of your files are kept in a list on this PC, with their dates. No file is opened for it, and the list goes nowhere. It is in memory only while you search.")]
+}
+
+/** Everything the app remembers can live in a folder of the user's choice. Nothing moves before they say yes. */
+function dataFolder() {
+  const where = el("small", {}, S.dataFolder ?? ""), acts = el("div", { className: "acts" }), idle = () => acts.replaceChildren(...S.dataElsewhere ? [button("Usual folder", () => ask(""))] : [], button("Open", () => call("folder")), button("Change", async () => { const r = await call("pick-folder"); if (r.ok && r.data?.path) ask(r.data.path) }))
+  const say = (t, bad) => { where.textContent = t; where.className = bad ? "err" : "" }, back = () => { say(S.dataFolder); idle() }
+  const ask = async (folder) => {
+    const r = await call("data-folder", { folder }); if (!r.ok) { say(r.data?.error ? r.data.error + "." : off, true); return } if (r.data.same) return back(); const { folder: to, found } = r.data
+    say(found ? `${to} already has data of Finishbell in it. Use that one? What is here now stays where it is.` : `Move everything to ${to}? Finishbell closes and comes back by itself.`)
+    const yes = button(found ? "Use it" : "Move", async () => { yes.disabled = no.disabled = true; const d = await call("data-folder", { folder, op: found ? "use" : "move" }); if (!d.ok) { say(d.data?.error ? d.data.error + "." : off, true); idle() } else say("One moment…") }), no = button("Cancel", back); acts.replaceChildren(no, yes)
+  }
+  if (S.dataProblem) say(S.dataProblem + ".", true); idle(); return el("div", { className: "row" }, el("div", {}, el("b", {}, "Where your data is kept"), where), acts)
 }
 
 /** What is switched on right now that leaves this PC. */
@@ -384,6 +430,7 @@ const PAGES = {
     el("div", { className: "group" }, ...under("popPower", "Charger and battery", "Plugged in, unplugged and running low.", row("Battery is low at", null, seg("Battery is low at", [[0, "Never"], [10, "10%"], [20, "20%"], [30, "30%"]], S.popLow, (x) => save({ popLow: x })))),
       flag("popBluetooth", "Headphones and Bluetooth", "What connects and disconnects, with its battery if it tells Windows.")),
     el("div", { className: "group" }, row("Show them for", null, seg("Show them for", [[1, "1 s"], [2, "2 s"], [3, "3 s"], [5, "5 s"]], S.popSeconds, (x) => save({ popSeconds: x }))))],
+  Search: () => [el("h1", {}, "Search"), el("p", {}, "Everything on this PC, a few letters away."), ...searching()],
   Sending: () => [el("h1", {}, "Sending"), el("p", {}, "Between this PC and your phone, straight over your own Wi-Fi."), sending(),
     el("p", { className: "note" }, "Use this only on networks you trust, like the one at home. Each link is secret, works for one phone and ends by itself, but what you send is not encrypted on the way. Nothing goes through the internet. Windows may ask once whether to let Finishbell through its firewall: choose private networks.")],
   Scenes: () => {
@@ -482,12 +529,13 @@ const PAGES = {
       ...list("Music", "Music", ["Whatever is playing", "Cover, play, skip and volume, and the position in players that allow it. Apple Music too", set("media")], ["Lyrics", "Line by line, for music apps", set("lyrics")]),
       ...list("At a glance", "Open card", ["Time, date and battery", "When you open the island and nothing is running", S.homeClock || S.homeDate || S.homeBattery ? "On" : "Off"], ["Weather", "For the town you choose", set("weather")], ["Next event", "From your calendar, with a button to join the meeting", set("calendar")]),
       ...list("Small changes", "Pop-ups", ["Volume", "And without the one from Windows, if you like", set("popVolume")], ["Brightness", "For laptop screens", set("popBrightness")], ["Microphone", "Muted or on", set("popMic")], ["Charger and battery", "Plugged in, unplugged, running low", set("popPower")], ["Headphones and Bluetooth", "Connected and disconnected, with the battery", set("popBluetooth")]),
+      ...list("Find anything", "Search", ["Search this PC", "Apps, files, folders, pictures and open windows, on all drives", set("search")], ["More in the same line", "Sums, units, timers, Windows settings, words inside documents, the web", set("search")]),
       ...list("Phone and PC", "Sending", ["Send files, photos and text", "Both ways, over your own Wi-Fi, by scanning a code", set("send")]),
       ...list("On your desk", "Scenes", ["Scenes", "Save which windows are open and where, and bring them back"], ["Timers", "From the island or a terminal"], ["Sounds", "When something finishes, fails or needs you", S.sounds ? muted() ? "Muted" : "On" : "Off"], ["File shelf", "Park files on the island on their way to another window", S.shelf ? "On" : "Off"]), ...list("To share", "Week", ["Your week", "A picture that says how long this PC worked for you", set("countWeek")])]
   },
   About: () => { const b = (t, op) => { const x = el("button", { className: "txt" }, t); x.onclick = () => call(op); return x }
     return [el("h1", {}, "Finishbell"), el("p", {}, "Version " + (S.version ?? "") + ". No account and no analytics. " + (online().length ? "What leaves this PC, because you switched it on: " + online().join("; ") + "." : "Everything stays on this PC. It connects to the internet only when you check for updates.")), updates(),
-      el("div", { className: "group" }, row("Backups and log", "Copies of settings files made before each change.", b("Open folder", "folder")), row("Quit Finishbell", "Agents go back to asking in their own window.", b("Quit", "quit")))] },
+      el("div", { className: "group" }, dataFolder(), row("Backups and log", "Copies of settings files made before each change.", b("Open folder", "folder")), row("Quit Finishbell", "Agents go back to asking in their own window.", b("Quit", "quit")))] },
 }
 function updates() {
   let u = S.updates ?? {}; const sub = el("small", {}), notes = el("small", { className: "notes" }), bar = el("i", {}), track = el("div", { className: "track" }, bar)

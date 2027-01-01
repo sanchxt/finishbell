@@ -49,7 +49,7 @@ static class SettingsWindow
     {
         try
         {
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Home, "webview"), new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection --disable-background-networking"));
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Data, "webview"), new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection --disable-background-networking"));
             // Right after a window was closed, its browser may still be shutting down ("in use"). That passes within moments.
             for (int tries = 0; _view == null; tries++) try { _view = await env.CreateCoreWebView2ControllerAsync(_h); } catch (COMException e) when (e.HResult == unchecked((int)0x800700AA) && tries < 25) { await Task.Delay(200); }
             Theme(); Fit(); var v = _view.CoreWebView2; var s = v.Settings; v.Profile.PreferredColorScheme = Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
@@ -62,7 +62,7 @@ static class SettingsWindow
         catch (Exception e)
         {
             Log.Write("settings: " + e);
-            Win.MessageBoxW(0, "The settings window needs Microsoft Edge WebView2, which is part of Windows 11 and can be installed from Microsoft's site.\n\nFinishbell itself keeps working. Its settings are in\n" + Path.Combine(Settings.Home, "settings.json"), App.Name, 0x40); Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0);
+            Win.MessageBoxW(0, "The settings window needs Microsoft Edge WebView2, which is part of Windows 11 and can be installed from Microsoft's site.\n\nFinishbell itself keeps working. Its settings are in\n" + Path.Combine(Settings.Data, "settings.json"), App.Name, 0x40); Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0);
         }
     }
 
@@ -86,12 +86,15 @@ static class SettingsWindow
             case "sound": if (Hub.Str(body, "name") is { } sound && Chime.Known(sound)) Chime.Play(sound, Hub.Str(body, "moment") switch { "ask" => Moment.Ask, "failed" => Moment.Failed, _ => Moment.Done }); break;
             case "places": return await Api("POST", "/v1/places", body);
             case "calendars": return await Api("POST", "/v1/calendars", body);
+            case "search": return await Api("POST", Hub.Str(body, "op") switch { "forget" => "/v1/search/forget", "again" => "/v1/search/again", _ => "/v1/search" }, body);
+            case "data-folder": var moved = await Api("POST", "/v1/data-folder", body); if (body.ContainsKey("op") && moved["ok"]?.GetValue<bool>() == true) Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); return moved; // its own files go along, so it opens again afterwards
             case "send": return await Api("POST", "/v1/send", []);
             case "site": Process.Start(new ProcessStartInfo("https://open-meteo.com/") { UseShellExecute = true }); break;
             case "pick-folder":
+                if (Quiet) return new() { ["ok"] = true, ["data"] = new JsonObject { ["path"] = Environment.GetEnvironmentVariable("FINISHBELL_PICK") } }; // tests choose without a window
                 var pick = new Windows.Storage.Pickers.FolderPicker(); pick.FileTypeFilter.Add("*"); WinRT.Interop.InitializeWithWindow.Initialize(pick, _h); return new() { ["ok"] = true, ["data"] = new JsonObject { ["path"] = (await pick.PickSingleFolderAsync())?.Path } };
             case "folder":
-                string dir = Settings.Home; if (Hub.Str(body, "of") == "send") { dir = Hub.Str((await Api("GET", "/v1/settings"))["data"], "sendTo") ?? dir; try { Directory.CreateDirectory(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } }
+                string dir = Settings.Data; if (Hub.Str(body, "of") is "send" or "photos") { var all = (await Api("GET", "/v1/settings"))["data"]; dir = Hub.Str(all, Hub.Str(body, "of") == "photos" ? "sendPhotos" : "sendTo") is { Length: > 0 } sd ? sd : dir; try { Directory.CreateDirectory(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } }
                 Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { dir } }); break;
             case "store": Process.Start(new ProcessStartInfo(Hub.Str(body, "of") == "firefox" ? Browsers.FirefoxStore : Browsers.ChromeStore) { UseShellExecute = true }); break;
             case "close": Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;
@@ -108,7 +111,7 @@ static class SettingsWindow
         try
         {
             var b = Convert.FromBase64String(png); if (b.Length < 8 || b[1] != 'P' || b[2] != 'N' || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-')) return new() { ["ok"] = false };
-            string dir = copy ? Path.Combine(Path.GetTempPath(), "Finishbell") : Testing ? Path.Combine(Settings.Home, "pictures") : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), f = Path.Combine(dir, name + ".png"); Directory.CreateDirectory(dir);
+            string dir = copy ? Path.Combine(Path.GetTempPath(), "Finishbell") : Testing ? Path.Combine(Settings.Data, "pictures") : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), f = Path.Combine(dir, name + ".png"); Directory.CreateDirectory(dir);
             if (!copy) for (int i = 2; File.Exists(f) && !File.ReadAllBytes(f).AsSpan().SequenceEqual(b); i++) f = Path.Combine(dir, $"{name} {i}.png");
             File.WriteAllBytes(f, b); if (copy) return new() { ["ok"] = Clip.Set(_h, b, f) };
             if (!Testing) using (Process.Start(new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{f}\"" })) { } return new() { ["ok"] = true };

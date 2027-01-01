@@ -16,13 +16,14 @@ sealed class App : IActions
     public const string Name = "Finishbell";
     readonly Settings _set = Settings.Load(); readonly Hub _hub; readonly Host _host; readonly Media _media; readonly Lyrics _lyrics; readonly Audio _audio = new(); readonly Images _img; readonly Agents _agents; readonly Api _api; readonly Away _away; readonly Week _week; readonly Phone _phone; readonly Watch _watch; readonly Github _github; readonly Updates _updates; readonly Awake _awake; readonly Care _care; readonly Pickup _pickup; readonly Stuck _stuck; readonly Resume _resume; readonly Browsers _browsers; readonly Live _live; readonly Shelf _shelf; readonly Weather _weather; readonly Calendars _calendars; readonly Send _send; readonly Pops _pops;
     List<string> _scenes = []; string? _scene; (CountDown Timer, bool Off)? _power; string _why = "closed by Windows or another program";
+    readonly FileList _names; readonly Find _find; readonly Icons _icons; DateTime _found; bool _searchTaken;
     readonly WinEventProc _fore; nint _icon; bool _full; int _tick; bool _keysOn;
     static readonly uint TaskbarCreated = Win.RegisterWindowMessageW("TaskbarCreated");
 
     public App()
     {
-        Host? h = null; _hub = new Hub(a => h!.Post(a)); _img = new Images(() => h?.Gpu);
-        _host = h = new Host(_hub, _set, _ => this);
+        Host? h = null; _hub = new Hub(a => h!.Post(a)); _img = new Images(() => h?.Gpu); _names = new FileList(_set, () => _full); _find = new Find(_hub, _set, _names, Deeds); _icons = new Icons(_hub, () => h?.Gpu);
+        _host = h = new Host(_hub, _set, _find, _ => this);
         _lyrics = new Lyrics(_hub, _set); _media = new Media(_hub, _lyrics.Follow); _agents = new Agents(_hub, _set, () => _full); _api = new Api(Route); _away = new Away(_hub, _set); _week = new Week(_hub, _set); _phone = new Phone(_set); _watch = new Watch(_hub, _set); _github = new Github(_hub, _set); _updates = new Updates(_set, _hub, Quiet);
         _awake = new Awake(_hub, _set, () => _set is { Phone: true, PhoneAnswer: true }); _care = new Care(_hub, _set, _awake); _pickup = new Pickup(_hub, _set, SceneOpen); _stuck = new Stuck(_hub, _set, j => { Win.Focus(j.Window); _host.Close(); }); _resume = new Resume(_hub, _set); _browsers = new Browsers(_hub); _live = new Live(_hub, _set, f => OnUi(f)); _shelf = new Shelf(_hub, _set, () => _host.Input); _send = new Send(_hub, _set, _shelf, () => _host.Input, f => _host.OpenCard(true, f)); _shelf.ToPhone = () => _send.Start([.. _shelf.Files]); _host.Dropped = Dropped; _pops = new Pops(_hub, _set, _audio, _awake, _host.View); _host.DragOut = _shelf.DragOut; _weather = new Weather(_hub, _set); _calendars = new Calendars(_hub, _set);
         void Tell(string plain, string named, bool urgent) { if (_away.Gone || _set.PhoneAlways) _phone.Notify(plain, named, urgent, false); }
@@ -44,12 +45,28 @@ sealed class App : IActions
         _api.Start(); Tray(0); Motion();
         Win.SetWinEventHook(3, 3, 0, _fore, 0, 0, 2); // foreground changes
         if (_set.Media) _ = _media.Start(); Task.Run(_agents.CodexLimitsFromDisk);
-        if (_set.Hotkeys) RegisterOpenKey(true);
+        if (_set.Hotkeys) RegisterOpenKey(true); SearchKeys();
+        if (DataFolder.Problem.Length > 0) { _set.Welcomed = true; _hub.Tell(new Notice { Key = "data", Title = "Your data folder", Icon = "\uE7BA", Priority = 80, Rows = { new("why", DataFolder.Problem.Split(": ", 2)[0].Split(". ", 2)[0], DataFolder.Problem.Split([": ", ". "], 2, StringSplitOptions.None).Last()) } }); } else if (DataFolder.Moved && !_test) OpenSettings("--page About");
         if (!_set.Welcomed) { _set.Welcomed = true; _set.Save(); OpenSettings("--welcome"); }
         _hub.Usual.On = _set.LearnTimes; _hub.Usual.Load(); _away.Load(); _week.Load(); _watch.Start(); _github.Start(); _updates.Start(); _live.Follow(); _shelf.Follow(); _calendars.Load(); _pops.Start(() => _host.Input); VolumeKeys(); Rescan(); _pickup.Start();
         Log.Write($"started, port {_api.Port}");
         _host.Run();
-        _send.Stop("Finishbell closes"); _awake.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _host.Dispose(); Log.Write("stopped: " + _why);
+        _send.Stop("Finishbell closes"); _awake.Stop(); _names.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _host.Dispose(); Log.Write("stopped: " + _why);
+    }
+
+    /// <summary>Starts a new copy, which waits for this one to close. The settings window closes too, because its files move as well.</summary>
+    void Again(string why)
+    {
+        _why = "starts again, because " + why; if (_settings is { HasExited: false } && _settings.MainWindowHandle is not 0 and var w) Win.PostMessageW(w, Win.WM_CLOSE, 0, 0);
+        _ = Task.Delay(300).ContinueWith(_ => _hub.Post(() => { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--moved") { UseShellExecute = false }); _host.Quit = true; })); // the answer goes out first
+    }
+
+    async Task<(int, JsonNode?)> DataCall(JsonObject b)
+    {
+        string op = Hub.Str(b, "op") ?? ""; var (to, wrong, found) = await Task.Run(() => DataFolder.Look(Hub.Str(b, "folder") ?? "")); bool same = string.Equals(to, Settings.Data, StringComparison.OrdinalIgnoreCase), home = string.Equals(to, Settings.Home, StringComparison.OrdinalIgnoreCase);
+        if (wrong == null && op == "use" && !found) wrong = "There is no data of Finishbell in that folder"; if (wrong == null && op == "move" && found && !home) wrong = "There is already data of Finishbell in that folder";
+        if (wrong != null) return (409, new JsonObject { ["error"] = wrong }); if (op is "move" or "use" && !same) { DataFolder.Ask(to, op == "use"); await OnUi(() => { Again("the data folder changes"); return 0; }); }
+        return (200, new JsonObject { ["folder"] = to, ["found"] = found && !home, ["same"] = same });
     }
 
     void Motion() { Win.SystemParametersInfoW(0x1042, 0, out int on, 0); _host.View.Reduced = on == 0; }
@@ -64,7 +81,7 @@ sealed class App : IActions
     {
         _hub.Tick(); _away.Tick(); _week.Tick(_away.Gone); PowerTick(); _awake.Tick(); _care.Tick(); _pickup.Tick(); _stuck.Tick(); _resume.Tick(); Reason(); if (++_tick % 30 == 0) _agents.DropStaleLimits(); if (_tick % 5 == 0) _agents.CodexStops();
         if (_set.Github && _tick % 5 == 0) foreach (var s in _hub.Sessions.Values) _github.Folder(s.Cwd);
-        _updates.Tick(); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick();
+        _updates.Tick(); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick(); _names.Tick(); if (_find.On) _found = DateTime.UtcNow; else if (_found != default && DateTime.UtcNow - _found > TimeSpan.FromSeconds(30)) { _found = default; _icons.Drop(); }
         if (_set.Display == "cursor" && !_host.View.Open) _host.Place();
         Foreground(); if (_tick % 5 == 0) _host.Raise();
     }
@@ -75,7 +92,7 @@ sealed class App : IActions
         bool full = _set.HideInFullscreen && Fullscreen(f);
         if (full != _full)
         {
-            _full = full; VolumeKeys(); _host.View.Suppressed = full; if (full) { foreach (var r in _hub.Requests.Where(r => !(r.Remote && _away.Gone)).ToList()) r.Answer.TrySetResult(null); _host.Close(); }
+            _full = full; VolumeKeys(); SearchKeys(); _host.View.Suppressed = full; if (full) { foreach (var r in _hub.Requests.Where(r => !(r.Remote && _away.Gone)).ToList()) r.Answer.TrySetResult(null); _host.Close(); }
             _host.View.Dirty();
         }
         // Someone who switches to the terminal wants to answer there. Codex only shows its own prompt once the island lets go.
@@ -147,7 +164,7 @@ sealed class App : IActions
     public void Menu()
     {
         nint m = Win.CreatePopupMenu();
-        Win.AppendMenuW(m, 0, 1, "Settings"); Win.AppendMenuW(m, 0x800, 0, null);
+        if (_set.Search) Win.AppendMenuW(m, 0, 10, "Search" + (_searchTaken ? "" : "\t" + _set.SearchKeys)); Win.AppendMenuW(m, 0, 1, "Settings"); Win.AppendMenuW(m, 0x800, 0, null);
         nint t = Win.CreatePopupMenu(); foreach (int n in new[] { 1, 5, 10, 15, 25, 45, 60 }) Win.AppendMenuW(t, 0, 100 + n, n == 1 ? "1 minute" : $"{n} minutes");
         Win.AppendMenuW(m, 0x10, t, "Start a timer"); Win.AppendMenuW(m, _set.Media ? 8u : 0, 3, "Show media");
         if (!_set.Sounds) Win.AppendMenuW(m, 1, 0, "Notification sounds are off");
@@ -167,7 +184,7 @@ sealed class App : IActions
         var up = _updates.MenuItem; Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, up.On ? 0 : 1u, 8, up.Text); Win.AppendMenuW(m, 0, 9, "Quit " + Name);
         Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input);
         int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
-        if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
+        if (c == 10) _host.Search(toggle: false); else if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
         else if (c == 6) { if (_send.Start() is { } no) _host.View.Announce("send", no, Phase.Failed); } else if (c == 7) LeaveCheck(); else if (c == 30) { _set.KeepAwake = !_set.KeepAwake; Apply(); } else if (c is > 30 and < 39) _awake.Until = DateTime.UtcNow.AddHours(c - 30); else if (c is 39 or 40) _awake.Until = c == 40 || _awake.Until == DateTime.MaxValue ? null : DateTime.MaxValue;
         else if (c is >= 20 and < 26) { (_, _set.Edge, _set.Along) = Spots[c - 20]; Apply(); } else if (c == 4) SceneSave(); else if (c == 5) SceneClose();
         else if (c == 3) { _set.Media = !_set.Media; Apply(); }
@@ -186,6 +203,20 @@ sealed class App : IActions
     /// Windows has no switch for its own volume pop-up, but it only shows it for keys it gets to see. So while that is asked for, the volume keys come here,
     /// and go back by themselves when this app ends. In full screen, where the island hides, Windows keeps them.
     /// </summary>
+    void SearchKeys()
+    {
+        // Given back in full screen, where the island hides and a game may want them.
+        string want = _set.Search && !_full && Hotkey(_set.SearchKeys) != null ? _set.SearchKeys : ""; if (want == _searchKeys && !_searchTaken) return; Win.UnregisterHotKey(_host.Input, 4); _searchKeys = want; _searchTaken = false;
+        if (Hotkey(want) is { } k && !Win.RegisterHotKey(_host.Input, 4, k.Mods | 0x4000, k.Key)) _searchTaken = true;
+    }
+    string _searchKeys = "";
+    /// <summary>Ctrl+Shift+Space, Alt+F2 and so on. Nothing that would take an ordinary key away from every other program.</summary>
+    public static (uint Mods, uint Key)? Hotkey(string s)
+    {
+        uint mods = 0, key = 0; foreach (var p in s.Split('+', StringSplitOptions.TrimEntries)) switch (p.ToLowerInvariant()) { case "alt": mods |= 1; break; case "ctrl": mods |= 2; break; case "shift": mods |= 4; break; case "win": mods |= 8; break; case "space": key = 32; break; case [(>= 'a' and <= 'z') or (>= '0' and <= '9')] c: key = char.ToUpperInvariant(c[0]); break; case ['f', ..] f when int.TryParse(f[1..], out int n) && n is >= 1 and <= 24: key = 0x6F + (uint)n; break; default: return null; }
+        return key == 0 || (mods & ~4u) == 0 && key is < 0x70 ? null : (mods, key);
+    }
+
     void VolumeKeys()
     {
         bool want = _set is { HideWindowsVolume: true, PopVolume: true } && !_full; if (want == _volumeKeys) return; _volumeKeys = want; _volumeTaken = false;
@@ -203,6 +234,7 @@ sealed class App : IActions
     void Key(int id)
     {
         if (id == 10) { var (v, off) = _audio.Mute(); _host.View.ShowLevel("volume", v, off); return; } if (id is 11 or 12) { _host.View.ShowLevel("volume", _audio.Nudge(id == 11 ? -0.02f : 0.02f), _audio.Off); return; }
+        if (id == 4) { _host.Search(); return; }
         if (id == 1) { if (_host.View.Open) _host.Close(); else _host.OpenCard(true); return; }
         if (_hub.Requests.Count == 0) return; var q = _hub.Requests[0];
         // Same rules as the button: the card must be on screen, fully readable and settled.
@@ -305,7 +337,41 @@ sealed class App : IActions
     public Color4 Tint => _img.Tint;
     public ID2D1Bitmap? Art(MediaState m) => _img.Art(m);
     public ID2D1Bitmap? Preview(string p) => _img.File(p);
-    public void DropBitmaps() => _img.Drop();
+    public void DropBitmaps() { _img.Drop(); _icons.Drop(); }
+    public (ID2D1Bitmap? Picture, bool None) Icon(Found f, int size) => _icons.Get(f, size);
+    public void Search() => _host.Search(toggle: false);
+    public void Drag(string file) { _shelf.Drag([file]); _host.Close(); }
+
+    /// <summary>What was chosen in the search.</summary>
+    public void Choose(Found f, How how)
+    {
+        if (how is How.Copy or How.CopyPath)
+        {
+            string t = f.Sort == Sort.Window ? f.Title : f.What.Length > 0 ? f.What : f.Title; bool file = how == How.Copy && f.IsFile; if (file) Clip.Files(_host.Input, [f.What]); else Clip.Set(_host.Input, t); _host.Close(); _host.View.Announce("note:find", file ? "Copied. Paste it anywhere" : "Copied", Phase.Done, 2); return;
+        }
+        if (f.Sort == Sort.Sum) { Clip.Set(_host.Input, f.What.Replace(System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator, "")); _host.Close(); _host.View.Announce("note:find", "Copied " + f.What, Phase.Done, 2); return; }
+        if (how == How.Shelf) { _host.Close(); _shelf.Put(f.What); _host.OpenCard(true, "note:" + Shelf.Key); return; } if (how == How.Phone) { _host.Close(); if (_send.Start([f.What]) is { } no) _host.View.Announce("send", no, Phase.Failed); return; }
+        if (!f.IsFile && how == How.Show) how = How.Open; _find.Chose(f); if (_test && Environment.GetEnvironmentVariable("FINISHBELL_KEYBOARD") != "1") { Log.Write($"chose {how} {f.Id}"); if (f.Sort is not (Sort.Do or Sort.Window)) { _host.Close(); return; } }
+        // What is opened now may come to the front, which Windows only lets the program somebody is using decide.
+        Win.AllowSetForegroundWindow(-1); if (f.Go != null) { if (f.Sort == Sort.Window) f.Go(); _host.Close(false); if (f.Sort != Sort.Window) f.Go(); return; } _host.Close(false);
+        Scenes.Sta(() =>
+        {
+            if (how == How.Show) { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{f.What}\"")); return 0; }
+            nint r = Win.ShellExecuteW(0, how == How.Admin ? "runas" : null, f.What, null, f.Sort is Sort.File or Sort.Inside ? Path.GetDirectoryName(f.What) : null, 1); if (r == 31) r = Win.ShellExecuteW(0, "openas", f.What, null, null, 1); // no program for it yet: Windows asks which
+            if (r <= 32 && r != 5) _hub.Post(() => _host.View.Announce("note:find", f.Title + " could not be opened", Phase.Failed)); return 0;
+        }).ContinueWith(t => { if (t.Exception != null) Log.Write("open: " + t.Exception.InnerException!.Message); });
+    }
+
+    /// <summary>What can be done straight from the search.</summary>
+    List<Deed> Deeds()
+    {
+        var l = new List<Deed> { new("settings", "Finishbell settings", "options preferences", "\uE713", "Opens its settings", () => OpenSettings()), new("leave", "Can I leave?", "check running", "\uE7E8", "Says what is still running", LeaveCheck), new("mute", _audio.Off ? "Unmute the sound" : "Mute the sound", "volume silent quiet unmute", "\uE74F", "Of this PC", () => Key(10)), new("lock", "Lock the PC", "sign screen", "\uE72E", "Asks for your password again", () => LockWorkStation()), new("sleep", "Put the PC to sleep", "suspend standby", "\uE708", "Wakes up where you left off", () => Then.Power(false)), new("bin", "Recycle Bin", "trash deleted files", "\uE74D", "Opens it", () => Shell("shell:RecycleBinFolder")), new("snip", "Take a screenshot", "snip capture screen picture", "\uE722", "Windows' own tool", () => Shell("ms-screenclip:")), new("tasks", "Task Manager", "processes end task cpu", "\uE9D9", "Opens it", () => Shell("taskmgr.exe")), new("awake", _awake.Until != null ? "Let the PC sleep again" : "Keep the PC awake", "stay awake caffeine sleep", "\uEC46", _awake.Until != null ? "As usual" : "Until you switch it off", () => _awake.Until = _awake.Until != null ? null : DateTime.MaxValue) };
+        l.Add(new("mutebell", Muted ? "Unmute notification sounds" : "Mute notification sounds", "finishbell silent quiet", "\uE7ED", Muted ? "" : "For 1 hour", () => { _set.Muted = Muted ? null : DateTime.UtcNow.AddHours(1); Apply(); }));
+        if (_set.Send) l.Add(new("phone", "Send to or from your phone", "share transfer qr code", "\uE8EA", "Shows a code to scan", () => { if (_send.Start() is { } no) _host.View.Announce("send", no, Phase.Failed); else _host.OpenCard(true, "send"); }));
+        if (_hub.Media is { } song) { l.Add(new("play", song.Playing ? "Pause the music" : "Play the music", "media resume stop", song.Playing ? "\uE769" : "\uE768", song.Title, MediaToggle)); l.Add(new("next", "Next song", "skip media music", "\uE893", "", MediaNext)); l.Add(new("prev", "Previous song", "back media music", "\uE892", "", MediaPrev)); }
+        foreach (var n in _scenes) l.Add(new("scene:" + n, (n == _scene ? "Close " : "Open ") + n, "scene windows " + n, "\uE737", "Scene", () => { if (n == _scene) SceneClose(); else SceneOpen(n); })); l.Add(new("scenesave", "Save these windows as a scene", "arrangement layout", "\uE74E", "Scene", SceneSave)); return l;
+    }
+    [DllImport("user32.dll")] static extern bool LockWorkStation();
     public void MediaToggle() => _media.Toggle();
     public void MediaNext() => _media.Next();
     public void MediaPrev() => _media.Prev();
@@ -362,7 +428,7 @@ sealed class App : IActions
 
     void Apply()
     {
-        _set.Save(); _host.CaptureAffinity(); RegisterOpenKey(_set.Hotkeys); Keys(); VolumeKeys(); _pops.Follow(); Foreground(); _host.Place(); _host.Raise();
+        _set.Save(); _host.CaptureAffinity(); RegisterOpenKey(_set.Hotkeys); Keys(); VolumeKeys(); SearchKeys(); if (!_set.Search && _find.On) _host.Close(); _pops.Follow(); Foreground(); _host.Place(); _host.Raise();
         if (_set.Media) { _media.Enable(true); if (_hub.Media == null) _ = _media.Start(); } else _media.Enable(false);
         _host.View.Dirty();
     }
@@ -401,8 +467,12 @@ sealed class App : IActions
                     double sec = Hub.Num(r.Body, "seconds") ?? 0; if (sec is < 1 or > 86400) return (400, null);
                     await OnUi(() => _hub.StartTimer(TimeSpan.FromSeconds(sec), Hub.Clip(Hub.Str(r.Body, "title"), 40) ?? "Timer")); return (200, null);
                 case ("POST", "/v1/open"): await OnUi(() => { _host.OpenCard(true, Hub.Str(r.Body, "focus")); return 0; }); return (200, null);
+                case ("POST", "/v1/search"): return (200, await OnUi(() => { if (_set.Search) { _host.Search(Hub.Clip(Hub.Str(r.Body, "text"), 200) ?? "", false); } return (JsonNode)new JsonObject { ["open"] = _find.On }; }));
+                case ("POST", "/v1/search/forget"): await OnUi(() => { _find.Forget(); return 0; }); return (200, null);
+                case ("POST", "/v1/search/again"): _names.Forget(); return (200, null);
                 case ("POST", "/v1/close"): await OnUi(() => { _host.Close(); return 0; }); return (200, null);
                 case ("POST", "/v1/quit"): await OnUi(() => { _why = "asked to quit from settings, a script or the installer"; return _host.Quit = true; }); return (200, null);
+                case ("POST", "/v1/data-folder"): return await DataCall(r.Body);
                 case ("POST", "/v1/places"): return await _weather.Find((Hub.Clip(Hub.Str(r.Body, "name"), 80) ?? "").Trim()) is { } found ? (200, found) : (409, new JsonObject { ["error"] = "The weather service could not be reached" });
                 case ("POST", "/v1/calendars"):
                     if (Hub.Str(r.Body, "link") is { } cal && await _calendars.Add(cal) is { } wrong) return (409, new JsonObject { ["error"] = wrong });
@@ -429,6 +499,11 @@ sealed class App : IActions
                     if (r.Body["world"] is JsonObject wd) { await OnUi(() => { _awake.Pretend = (int?)Hub.Num(wd, "battery"); _awake.PretendPlugged = Hub.Num(wd, "plugged") == 1; _care.Restart = wd["restart"] is JsonValue rv && rv.TryGetValue(out bool rb) ? rb : null; _care.Room = (long?)Hub.Num(wd, "room"); _stuck.Patience = Hub.Num(wd, "patience"); return 0; }); return (200, null); }
                     if (Hub.Num(r.Body, "seek") is { } to) return (200, await OnUi(() => { MediaSeek(to); return (JsonNode)new JsonObject(); }));
                     if (Hub.Str(r.Body, "press") is { } btn) return (200, await OnUi(() => { var h = _host.Hits().LastOrDefault(x => x.Id == btn); h.Click?.Invoke(); return (JsonNode)new JsonObject { ["pressed"] = h.Id != null }; }));
+                    if (r.Body["find"] is JsonObject fd) return (200, await OnUi(() =>
+                    {
+                        if (Hub.Str(fd, "typed") is { } ft) _host.SearchBox?.Put(ft, false); if (Hub.Str(fd, "kind") is { } fk) _find.Only_(Enum.Parse<Only>(fk)); if (Hub.Num(fd, "key") is { } k) _host.SearchKey((int)k, fd["ctrl"] != null, fd["shift"] != null); _host.View.Dirty();
+                        return (JsonNode)new JsonObject { ["on"] = _find.On, ["text"] = _find.Text, ["answered"] = _find.Answered == _find.Text && _find.AnsweredKind == _find.Filter, ["kind"] = _find.Filter.ToString(), ["at"] = _find.At, ["note"] = _find.Note, ["reading"] = _names.Reading, ["count"] = _names.Count, ["ms"] = _find.Ms, ["taken"] = _searchTaken, ["window"] = (long)(_host.SearchBox?.Window ?? 0), ["rows"] = new JsonArray([.. _find.Rows.Take(40).Select(x => (JsonNode)new JsonObject { ["id"] = x.Id, ["sort"] = x.Sort.ToString(), ["title"] = x.Title, ["detail"] = x.Detail, ["side"] = x.Side, ["score"] = x.Score, ["what"] = x.What })]) };
+                    }));
                     if (Hub.Str(r.Body, "typed") is { } said) return (200, await OnUi(() => { _host.Box.Put(said); return (JsonNode)new JsonObject { ["typed"] = true }; }));
                     if (r.Body["typebox"] != null) return (200, await OnUi(() => (JsonNode)new JsonObject { ["shown"] = _host.Box.Shown, ["window"] = (long)_host.Box.Window, ["edit"] = (long)_host.Box.Edit }));
                     await OnUi(() => _away.Pretend = Hub.Num(r.Body, "idle")); return (200, null);
@@ -453,7 +528,7 @@ sealed class App : IActions
     {
         var o = (JsonObject)JsonSerializer.SerializeToNode(_set, Json.Default.Settings)!;
         o["autoStart"] = AutoStart; o["updates"] = _updates.Status(); o["connections"] = Connect.Status(); o["version"] = typeof(App).Assembly.GetName().Version!.ToString(3);
-        o["displays"] = new JsonArray([.. Host.MonitorNames().Select(m => (JsonNode)new JsonObject { ["id"] = m.Id, ["label"] = m.Label })]); o["phoneLinks"] = _live.Links(); o["phoneProblem"] = _live.Problem; o["calendars"] = _calendars.List(); o["hasBattery"] = _awake.Battery() != null; o["volumeTaken"] = _volumeTaken; o["sendTo"] = _send.Folder(); o["weatherNow"] = Sky is { } sky ? $"{sky.Title}  ·  {sky.Detail}" : null; return o;
+        o["displays"] = new JsonArray([.. Host.MonitorNames().Select(m => (JsonNode)new JsonObject { ["id"] = m.Id, ["label"] = m.Label })]); o["phoneLinks"] = _live.Links(); o["phoneProblem"] = _live.Problem; o["calendars"] = _calendars.List(); o["searchTaken"] = _searchTaken; o["searchCount"] = _names.Count; o["dataFolder"] = Settings.Data; o["dataElsewhere"] = DataFolder.Elsewhere; o["dataProblem"] = DataFolder.Problem; o["hasBattery"] = _awake.Battery() != null; o["volumeTaken"] = _volumeTaken; o["sendTo"] = _send.Folder(); o["weatherNow"] = Sky is { } sky ? $"{sky.Title}  ·  {sky.Detail}" : null; return o;
     }
 
     void Merge(JsonObject b)
@@ -470,8 +545,10 @@ sealed class App : IActions
         _set.KeepAwake = n.KeepAwake; _set.AwakeBattery = n.AwakeBattery <= 0 ? 0 : Math.Clamp(n.AwakeBattery, 10, 90); _set.AwakeLid = n.AwakeLid; _set.WarnTrouble = n.WarnTrouble; _set.WarnShutdown = n.WarnShutdown; _set.Pickup = n.Pickup; _set.WatchStuck = n.WatchStuck; _set.StuckMinutes = Math.Clamp(n.StuckMinutes, 2, 240); _set.ExplainRisk = n.ExplainRisk; _set.ResumeLimits = n.ResumeLimits;
         _set.HomeClock = n.HomeClock; _set.HomeDate = n.HomeDate; _set.HomeBattery = n.HomeBattery; _set.HomeTimers = n.HomeTimers; _set.HomeScenes = n.HomeScenes; _set.Calendar = n.Calendar; _set.CalendarHours = Math.Clamp(n.CalendarHours, 1, 24 * 7); _set.CalendarCount = Math.Clamp(n.CalendarCount, 1, 3);
         _set.Weather = n.Weather; _set.WeatherName = Hub.Clip(n.WeatherName.Trim(), 60)!; _set.WeatherLat = double.IsFinite(n.WeatherLat) ? Math.Clamp(n.WeatherLat, -90, 90) : 0; _set.WeatherLon = double.IsFinite(n.WeatherLon) ? Math.Clamp(n.WeatherLon, -180, 180) : 0; _set.WeatherUnit = n.WeatherUnit is "c" or "f" ? n.WeatherUnit : "auto"; _weather.Follow();
-        _set.Send = n.Send; string folder = n.SendFolder.Trim(); _set.SendFolder = folder.Length > 2 && folder.Length < 240 && char.IsAsciiLetter(folder[0]) && folder[1] == ':' && folder[2] is '\\' or '/' && folder.IndexOfAny(Path.GetInvalidPathChars()) < 0 ? folder : ""; _set.SendMinutes = Math.Clamp(n.SendMinutes, 1, 120); _set.SendAsk = n.SendAsk; _shelf.Follow(); _send.Tick();
+        _set.Send = n.Send; static string Dir(string d) => (d = d.Trim()).Length > 2 && d.Length < 240 && char.IsAsciiLetter(d[0]) && d[1] == ':' && d[2] is '\\' or '/' && d.IndexOfAny(Path.GetInvalidPathChars()) < 0 ? d : ""; _set.SendFolder = Dir(n.SendFolder); _set.SendPhotos = Dir(n.SendPhotos); _set.SendOpen = n.SendOpen; _set.SendMinutes = Math.Clamp(n.SendMinutes, 1, 120); _set.SendAsk = n.SendAsk; _shelf.Follow(); _send.Tick();
         _set.PopVolume = n.PopVolume; _set.PopBrightness = n.PopBrightness; _set.PopMic = n.PopMic; _set.PopPower = n.PopPower; _set.PopBluetooth = n.PopBluetooth; _set.PopLow = n.PopLow <= 0 ? 0 : Math.Clamp(n.PopLow, 5, 50); _set.PopSeconds = double.IsFinite(n.PopSeconds) ? Math.Clamp(n.PopSeconds, 1, 6) : 2; _set.HideWindowsVolume = n.HideWindowsVolume;
+        _set.Search = n.Search; if (Hotkey(n.SearchKeys) != null) _set.SearchKeys = n.SearchKeys; _set.SearchFiles = n.SearchFiles; _set.SearchInside = n.SearchInside; _set.SearchSums = n.SearchSums; _set.SearchDo = n.SearchDo; if (_set.SearchLearn && !n.SearchLearn) _find.Forget(); _set.SearchLearn = n.SearchLearn; _set.SearchWeb = n.SearchWeb is "google" or "bing" or "duckduckgo" ? n.SearchWeb : "";
+        var skip = n.SearchSkip.Select(x => x.Trim().TrimEnd('\\')).Where(x => x.Length is > 3 and < 240 && x[1] == ':').Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList(); bool anew = !skip.SequenceEqual(_set.SearchSkip); _set.SearchSkip = skip; if (anew) _names.Forget();
         Apply();
     }
 

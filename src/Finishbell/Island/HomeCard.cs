@@ -25,8 +25,8 @@ sealed partial class View
     void IdleCard(Rect r)
     {
         float y = r.Y + 12, right = r.X + r.Width, x = r.X + 20; var now = DateTime.Now;
-        _ui.IconButton("menu", "\uE713", new(right - 30, r.Y + 26), 14, act.Menu, 15, Ui.Dim);
-        if (set.HomeBattery && act.Battery is { } b) Battery(new(right - 56, r.Y + 26), b.Plugged, b.Percent);
+        _ui.IconButton("menu", "\uE713", new(right - 30, r.Y + 26), 14, act.Menu, 15, Ui.Dim); if (set.Search) _ui.IconButton("search", "\uE721", new(right - 62, r.Y + 26), 14, act.Search, 15, Ui.Dim);
+        if (set.HomeBattery && act.Battery is { } b) Battery(new(right - (set.Search ? 90 : 56), r.Y + 26), b.Plugged, b.Percent);
         if (!Faced) _ui.Text("Nothing to wait on", new Rect(x, r.Y + 14, 200, 22), TitleFont, Ui.White);
         if (set.HomeClock) { _ui.Text(now.ToString("t"), new Rect(x - 1, y - 2, 200, 46), ClockFont, Ui.White); y += 44; } else if (Faced) y += 2;
         if (set.HomeDate) _ui.Text(Day(now), new Rect(x, y, set.HomeClock ? r.Width - 40 : 210, 22), set.HomeClock ? BodyFont : TitleFont, set.HomeClock ? Ui.Dim : Ui.White);

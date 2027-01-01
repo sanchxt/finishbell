@@ -15,7 +15,7 @@ namespace Finishbell.Services;
 /// </summary>
 sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
 {
-    static string FileName => Path.Combine(Settings.Home, "running.dat"); static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
+    static string FileName => Path.Combine(Settings.Data, "running.dat"); static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
     readonly Dictionary<string, (JsonObject Item, DateTime At)> _fell = []; string _last = ""; DateTime _saved; bool _frozen, _kept; int _n;
 
     // ---- while things run ----

@@ -1,0 +1,17 @@
+namespace Finishbell.Services;
+
+/// <summary>The pages of Windows' own settings, with the words people look for them by.</summary>
+static class Pages
+{
+    public static readonly (string Title, string Link, string Words)[] All =
+    [
+        ("Bluetooth and devices", "bluetooth", "headphones pair connect mouse keyboard"), ("Printers and scanners", "printers", "print"), ("Mouse", "mousetouchpad", "pointer speed scroll"), ("Touchpad", "devices-touchpad", "gestures"), ("Typing", "typing", "autocorrect keyboard spelling"), ("Camera", "camera", "webcam"), ("Autoplay", "autoplay", "usb"),
+        ("Display", "display", "screen resolution scale monitor brightness refresh rate hdr"), ("Night light", "nightlight", "blue light warm"), ("Sound", "sound", "audio volume speaker microphone output input"), ("Volume of each app", "apps-volume", "mixer audio"), ("Notifications", "notifications", "do not disturb focus alerts"), ("Focus", "quiethours", "do not disturb"), ("Power and battery", "powersleep", "sleep screen energy saver"), ("Storage", "storagesense", "disk space free clean"), ("Multitasking", "multitasking", "snap windows alt tab"), ("Projecting to this PC", "project", "cast wireless"), ("Remote Desktop", "remotedesktop", "rdp"), ("Clipboard", "clipboard", "history copy paste"), ("About this PC", "about", "name rename specs version processor memory"),
+        ("Wi-Fi", "network-wifi", "wireless internet"), ("Network and internet", "network", "connection"), ("Ethernet", "network-ethernet", "cable ip dns"), ("VPN", "network-vpn", ""), ("Mobile hotspot", "network-mobilehotspot", "share internet"), ("Airplane mode", "network-airplanemode", "flight"), ("Proxy", "network-proxy", ""), ("Data usage", "datausage", ""),
+        ("Personalization", "personalization", "look"), ("Background", "personalization-background", "wallpaper desktop picture"), ("Colors", "colors", "dark mode light accent colours"), ("Themes", "themes", "icons cursor"), ("Lock screen", "lockscreen", ""), ("Start menu", "personalization-start", ""), ("Taskbar", "taskbar", "hide icons"), ("Fonts", "fonts", "typeface"),
+        ("Installed apps", "appsfeatures", "uninstall remove programs"), ("Default apps", "defaultapps", "browser open with"), ("Startup apps", "startupapps", "autostart"), ("Optional features", "optionalfeatures", ""),
+        ("Your account", "yourinfo", "picture"), ("Sign-in options", "signinoptions", "password pin fingerprint hello"), ("Other users", "otherusers", "family add account"), ("Date and time", "dateandtime", "clock time zone"), ("Language and region", "regionlanguage", "keyboard layout format"), ("Speech", "speech", "voice"),
+        ("Game Mode", "gaming-gamemode", ""), ("Game Bar", "gaming-gamebar", "xbox capture record"), ("Accessibility", "easeofaccess", "contrast narrator"), ("Text size", "easeofaccess-display", "bigger larger font"), ("Magnifier", "easeofaccess-magnifier", "zoom"), ("Color filters", "easeofaccess-colorfilter", "colour blind grayscale"),
+        ("Privacy", "privacy", "security permissions"), ("Microphone access", "privacy-microphone", "permission"), ("Camera access", "privacy-webcam", "permission"), ("Location access", "privacy-location", "gps"), ("Search permissions", "search-permissions", ""), ("Windows Security", "windowsdefender", "virus antivirus firewall defender"), ("Windows Update", "windowsupdate", "updates"), ("Recovery", "recovery", "reset restore"), ("Activation", "activation", "licence license key"), ("For developers", "developers", ""),
+    ];
+}
