@@ -26,6 +26,6 @@ sealed partial class View
             _ui.Text(l.Title, new Rect(x, l.Detail.Length > 0 ? y + 4 : y + 13, end - x, 20), CompactFont, Ui.White); if (l.Detail.Length > 0) _ui.Text(l.Detail, new Rect(x, y + 22, end - x, 18), new Font(Face.Text, 12), Ui.Dim);
             y += 46;
         }
-        float bx = r.X + Pad; TextLink("noteoff:" + n.Key, n.Dismiss, ref bx, y + 14, () => hub.Untell(n.Key, true));
+        float bx = r.X + Pad; TextLink("noteoff:" + n.Key, n.Dismiss, ref bx, y + 14, () => hub.Untell(n.Key, true)); if (n.Also is { } also) TextLink("notealso:" + n.Key, also.Label, ref bx, y + 14, also.Do);
     }
 }

@@ -41,6 +41,7 @@ sealed partial class View
             if (l.FirstOrDefault(x => !x.Seen) is { } d) return (d.Project, "");
             return ("Agents", "");
         }
+        if (s.Ref is Send.Link k) return (k.Phone == null ? "Waiting for your phone" : "Phone connected", "");
         if (s.Kind == Kind.Away) return ("While you were away", hub.Missed.Count.ToString());
         return ("", "");
     }
@@ -76,6 +77,7 @@ sealed partial class View
             else Check(c, 8);
             right -= 26;
         }
+        else if (s.Ref is Send.Link k) { if (k.Phone == null) Dots(new(right - 9, mid), Ui.Dim); else Check(new(right - 7, mid), 8); right -= 26; }
         else if (s.Ref is Job j) { if (j.Phase == Phase.Done) Check(new(right - 7, mid), 8); else Cross(new(right - 7, mid), 8); right -= 24; }
         else if (s.Kind == Kind.Request || s.Ref is Notice { Priority: >= 80 }) { Ping(new(right - 7, mid)); right -= 24; }
         // While the pill is still widening the label keeps its full width, so it never flashes an ellipsis.
@@ -93,13 +95,22 @@ sealed partial class View
         else Dots(c, Ui.Dim);
     }
 
-    void VolumePill(Rect r)
+    void LevelPill(Rect r)
     {
-        float mid = r.Y + r.Height / 2, v = _vol;
-        _ui.Icon(v <= 0.001f ? "\uE74F" : v < 0.34f ? "\uE993" : v < 0.67f ? "\uE994" : "\uE995", new(r.X + 21, mid), 15, Ui.White);
-        var bar = new Rect(r.X + 42, mid - 3, r.Width - 60, 6);
-        _ui.Round(bar, 3, Ui.A(Ui.White, 0.22f));
-        _ui.Round(new Rect(bar.X, bar.Y, MathF.Max(6, bar.Width * v), 6), 3, Ui.White);
+        float mid = r.Y + r.Height / 2, v = _vol; string mark = _level == "brightness" ? "\uE706" : _levelOff || v <= 0.001f ? "\uE74F" : v < 0.34f ? "\uE993" : v < 0.67f ? "\uE994" : "\uE995";
+        _ui.Icon(mark, new(r.X + 21, mid), 15, Ui.White); var bar = new Rect(r.X + 42, mid - 3, r.Width - 60, 6);
+        _ui.Round(bar, 3, Ui.A(Ui.White, 0.22f)); if (v > 0.001f) _ui.Round(new Rect(bar.X, bar.Y, MathF.Max(6, bar.Width * v), 6), 3, _levelOff ? Ui.A(Ui.White, 0.4f) : Ui.White);
+    }
+
+    static string PopSide(Pop p) => p.Battery is { } b ? $"{b.Percent}%" : "";
+    float PopWidth(Pop p) { float side = p.Battery == null ? 0 : _ui.Measure(PopSide(p), CompactDim).X + 12; return 42 + MathF.Min(_ui.Measure(p.Text, CompactFont).X, 260) + side + 18; }
+    void PopPill(Rect r, Pop p)
+    {
+        float mid = r.Y + r.Height / 2, right = r.X + r.Width - 16; var c = new Vector2(r.X + 22, mid); string side = PopSide(p);
+        if (p.Kind == "power" && p.Battery is { } b) BatteryMark(new Rect(c.X - 11, mid - 5.5f, 21, 11), b.Plugged, b.Percent); else _ui.Icon(p.Kind switch { "mic" or "micoff" => "\uE720", "headphones" => "\uE7F6", _ => "\uE702" }, c, 15, Ui.White);
+        if (p.Kind == "micoff") { _ui.Line(c + new Vector2(-6.5f, -6.5f), c + new Vector2(7.5f, 7.5f), Ui.Ink, 4); _ui.Line(c + new Vector2(-7, -7), c + new Vector2(7, 7), Ui.White, 1.6f); }
+        if (side.Length > 0) { float w = _ui.Measure(side, CompactDim).X; _ui.Text(side, new Rect(right - w - 2, r.Y, w + 4, r.Height), CompactDim, Ui.Dim, Align.Right); right -= w + 10; }
+        _ui.Text(p.Text, new Rect(r.X + 42, r.Y, MathF.Max(right - r.X - 42, MathF.Min(_ui.Measure(p.Text, CompactFont).X, 260) + 2), r.Height), CompactFont, Ui.White);
     }
 
     // ---- small marks ----
@@ -154,7 +165,7 @@ sealed partial class View
         "update" => "\uE895",
         "game" => "\uE7FC",
         "record" => "\uE7C8",
-        "cloud" => "\uE753",
+        "cloud" => "\uE753", "phone" => "\uE8EA",
         _ => "\uE756",
     };
 
@@ -192,6 +203,7 @@ sealed partial class View
                 break;
             case Kind.Request when s.Ref is Request q: AgentMark(c, r * 0.82f, q.Session.Agent, false); break;
             case Kind.Notice when s.Ref is Notice n: _ui.CircleLine(c, r - 1.3f, Ui.A(Ui.White, 0.24f), 2); _ui.Icon(n.Icon, c, size * 0.46f, Ui.White); break;
+            case Kind.Send: _ui.CircleLine(c, r - 1.3f, Ui.A(Ui.White, 0.24f), 2); _ui.Icon("\uE8EA", c, size * 0.46f, Ui.White); break;
             case Kind.Away: _ui.CircleLine(c, r - 1.3f, Ui.A(Ui.White, 0.24f), 2); _ui.Icon("\uE823", c, size * 0.46f, Ui.White); break;
             case Kind.Timer when s.Ref is CountDown t:
                 float left = t.Rang ? 1 : (float)(t.Left / t.Length);
@@ -251,9 +263,10 @@ sealed partial class View
         Kind.Agents => new(404, 12 + Math.Clamp(hub.Shown().Count(), 1, 4) * 54 + LimitsH + 10),
         Kind.Request => RequestSize((Request)s.Ref!),
         Kind.Notice => NoticeSize((Notice)s.Ref!),
+        Kind.Send => SendSize((Send.Link)s.Ref!),
         Kind.Timer => new(316, 88),
         Kind.Away => new(392, 56 + Math.Min(MaxMissed, hub.Missed.Count) * 46 + (Waiting() ? 46 : 0) + 38),
-        _ => new(344, 146 + (hub.Shown().Any() ? Math.Min(2, hub.Shown().Count()) * 54 + 4 : 0)),
+        _ => HomeSize(),
     };
 
     void CardHeroes(Slot s, Vector2 size)
@@ -265,7 +278,8 @@ sealed partial class View
             case Kind.Job: float top = HasPreview((Job)s.Ref!) ? PreviewH + 12 : 0; Wish(s, l + Pad + 21, top + Pad + 21, 42, 12); break;
             case Kind.Request: Wish(s, l + Pad + 13, Pad + 13, 30, 15); break;
             case Kind.Timer: Wish(s, l + Pad + 26, 44, 52, 26); break;
-            case Kind.Away or Kind.Notice: Wish(s, l + Pad + 13, 28, 28, 14); break;
+            case Kind.Send when ((Send.Link)s.Ref!).Phone == null: break; // the code is there instead
+            case Kind.Away or Kind.Notice or Kind.Send: Wish(s, l + Pad + 13, 28, 28, 14); break;
         }
     }
 
@@ -280,6 +294,7 @@ sealed partial class View
             case Kind.Timer: TimerCard((CountDown)s.Ref!, r); break;
             case Kind.Away: AwayCard(r); break;
             case Kind.Notice: NoticeCard((Notice)s.Ref!, r); break;
+            case Kind.Send: SendCard((Send.Link)s.Ref!, r); break;
             default: IdleCard(r); break;
         }
     }
@@ -489,7 +504,7 @@ sealed partial class View
         _ui.Text(sub, new Rect(x, r.Y + 27, right - x - 28, 18), new Font(Face.Text, 12), Ui.Dim);
     }
 
-    // Timer and idle
+    // Timer
 
     void TimerCard(CountDown t, Rect r)
     {
@@ -499,25 +514,6 @@ sealed partial class View
         float cy = r.Y + 44, x = r.X + r.Width - 36;
         _ui.IconButton("tcancel", t.Rang ? "\uE73E" : "\uE711", new(x, cy), 14, () => { hub.Timers.Remove(t); hub.Touch(); }, 18);
         if (!t.Rang) _ui.IconButton("tpause", t.Paused is null ? "\uE769" : "\uE768", new(x - 42, cy), 14, () => { if (t.Paused is { } p) { t.Ends = DateTime.UtcNow + p; t.Paused = null; } else t.Paused = t.Left; hub.Touch(); }, 18);
-    }
-
-    void IdleCard(Rect r)
-    {
-        _ui.Text("Nothing to wait on", new Rect(r.X + 20, r.Y + 14, r.Width - 60, 22), TitleFont, Ui.White);
-        _ui.IconButton("menu", "\uE713", new(r.X + r.Width - 30, r.Y + 26), 14, act.Menu, 15, Ui.Dim);
-        int[] mins = [5, 10, 25]; float w = (r.Width - 40 - 16) / 3, x = r.X + 20;
-        foreach (int m in mins)
-        {
-            _ui.Button("t" + m, $"{m} min", new Rect(x, r.Y + 50, w, 34), false, () => { hub.StartTimer(TimeSpan.FromMinutes(m)); });
-            x += w + 8;
-        }
-        // Scenes: the one that is open can be closed, the others opened, and there is always room to save another.
-        var names = act.SceneNames; string? now = act.SceneNow; var b = new List<(string Id, string Label, Action Do)>();
-        if (now != null) b.Add(("sclose", "Close " + now, act.SceneClose)); foreach (var n in names.Where(n => n != now).Take(now != null ? 1 : 2)) b.Add(("scene:" + n, n, () => act.SceneOpen(n)));
-        b.Add(("ssave", b.Count == 0 ? "Save these windows as a scene" : "Save scene", act.SceneSave)); w = (r.Width - 40 - 8 * (b.Count - 1)) / b.Count; x = r.X + 20;
-        foreach (var (id, label, go) in b) { _ui.Button(id, Fit(label, w - 18), new Rect(x, r.Y + 92, w, 34), false, go); x += w + 8; }
-        float y = r.Y + 140;
-        foreach (var s in hub.Shown().Take(2)) { SessionRow(s, new Rect(r.X + 8, y, r.Width - 16, 54)); y += 54; }
     }
 
     static readonly Font ButtonFont = new(Face.Text, 13, FontWeight.SemiBold);
@@ -564,6 +560,7 @@ sealed partial class View
                 else side = j.Remaining is { } rem ? Fmt.Left(rem) : j.Progress is { } p ? Fmt.Pct(p) : Fmt.Took(j.Elapsed);
                 break;
             case Notice n: title = n.Title; if (n.Priority >= 80) { Ping(new(right - 8, mid)); right -= 26; } break;
+            case Send.Link: title = PillText(s, hub).Left; break;
             case null when s.Kind == Kind.Away: title = "While you were away"; side = hub.Missed.Count.ToString(); break;
             case CountDown t: title = t.Title; side = t.Rang ? "Done" : Fmt.Clock(t.Left + TimeSpan.FromSeconds(0.999)); break;
             default:

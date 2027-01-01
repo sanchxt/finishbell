@@ -21,7 +21,7 @@ sealed partial class Watch(Hub hub, Settings set)
 
     static string Known(string env, Environment.SpecialFolder f, params string[] more) => Path.Combine([Environment.GetEnvironmentVariable("FINISHBELL_WATCH_ROOT") is { Length: > 0 } r ? Path.Combine(r, env) : Environment.GetFolderPath(f), .. more]);
     static readonly string Media = Known("Documents", Environment.SpecialFolder.MyDocuments, "Adobe", "Adobe Media Encoder"), Brake = Known("AppData", Environment.SpecialFolder.ApplicationData, "HandBrake", "logs");
-    static string Downloads()
+    internal static string Downloads()
     {
         if (Environment.GetEnvironmentVariable("FINISHBELL_WATCH_ROOT") is { Length: > 0 } r) return Path.Combine(r, "Downloads");
         var id = new Guid("374DE290-123F-4565-9164-39C4925E467B"); if (SHGetKnownFolderPath(ref id, 0, 0, out nint p) != 0) return ""; try { return Marshal.PtrToStringUni(p) ?? ""; } finally { Marshal.FreeCoTaskMem(p); }

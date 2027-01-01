@@ -66,7 +66,7 @@ static class SettingsWindow
         }
     }
 
-    static void Show() { if (_shown) return; _shown = true; if (_view != null) { _view.IsVisible = false; _view.IsVisible = true; } Win.ShowWindow(_h, 5); Fit(); Win.Focus(_h); _view?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
+    static void Show() { if (_shown) return; _shown = true; if (_view != null) { _view.IsVisible = false; _view.IsVisible = true; } if (Quiet) { Win.SetWindowPos(_h, 1, 0, 0, 0, 0, 0x53); Fit(); return; } Win.ShowWindow(_h, 5); Fit(); Win.Focus(_h); _view?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
 
     static async Task<JsonObject> Handle(JsonObject m)
     {
@@ -84,7 +84,15 @@ static class SettingsWindow
             case "quit": await Api("POST", "/v1/quit", []); Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;
             case "copy": Clip.Set(_h, Hub.Str(body, "text") ?? ""); break;
             case "sound": if (Hub.Str(body, "name") is { } sound && Chime.Known(sound)) Chime.Play(sound, Hub.Str(body, "moment") switch { "ask" => Moment.Ask, "failed" => Moment.Failed, _ => Moment.Done }); break;
-            case "folder": Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { Settings.Home } }); break;
+            case "places": return await Api("POST", "/v1/places", body);
+            case "calendars": return await Api("POST", "/v1/calendars", body);
+            case "send": return await Api("POST", "/v1/send", []);
+            case "site": Process.Start(new ProcessStartInfo("https://open-meteo.com/") { UseShellExecute = true }); break;
+            case "pick-folder":
+                var pick = new Windows.Storage.Pickers.FolderPicker(); pick.FileTypeFilter.Add("*"); WinRT.Interop.InitializeWithWindow.Initialize(pick, _h); return new() { ["ok"] = true, ["data"] = new JsonObject { ["path"] = (await pick.PickSingleFolderAsync())?.Path } };
+            case "folder":
+                string dir = Settings.Home; if (Hub.Str(body, "of") == "send") { dir = Hub.Str((await Api("GET", "/v1/settings"))["data"], "sendTo") ?? dir; try { Directory.CreateDirectory(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } }
+                Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { dir } }); break;
             case "store": Process.Start(new ProcessStartInfo(Hub.Str(body, "of") == "firefox" ? Browsers.FirefoxStore : Browsers.ChromeStore) { UseShellExecute = true }); break;
             case "close": Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;
             case "ready": Show(); break;
@@ -92,6 +100,8 @@ static class SettingsWindow
         return new() { ["ok"] = true };
     }
 
+    /// <summary>For tests beside somebody who works: behind everything else, and never in the foreground.</summary>
+    static bool Quiet => Testing && Environment.GetEnvironmentVariable("FINISHBELL_QUIET") == "1";
     static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
     static JsonObject Card(string png, string name, bool copy)
     {

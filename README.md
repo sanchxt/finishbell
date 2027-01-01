@@ -16,7 +16,7 @@
 
 You start a render, an export, a build or a coding agent. Then you wait, and keep switching windows to check on it.
 
-Finishbell puts all of it in one small island at the edge of your screen: what is running, how long is left, what failed, and who needs an answer from you. The rest of the time it shows your music. When nothing is happening, it's a thin line.
+Finishbell puts all of it in one small island at the edge of your screen: what is running, how long is left, what failed, and who needs an answer from you. The rest of the time it shows your music. When nothing is happening, it's a thin line that opens to the time, your battery and, if you like, the weather and your next meeting.
 
 No account, no analytics, no cloud. It runs on your PC.
 
@@ -47,6 +47,11 @@ finishbell timer 10m Tea
 **Keeps up with coding agents**
 - Follows Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Kilo Code and others.
 - Lets you read the whole command and allow or deny it, for the agents that support it. Nothing is ever approved without you.
+
+**Everyday things, each with its own switch**
+- Open it for the time, date and battery, the weather, and your next event with a button to join the meeting.
+- Send files, photos and text between your phone and your PC by scanning a code. Nothing to install on the phone.
+- Small pop-ups for volume, brightness, the microphone, the charger, and headphones that connect.
 
 **And the rest**
 - Music from any app or browser tab, with lyrics if you want them.
@@ -90,14 +95,16 @@ You can also [show your own scripts in the island](docs/api.md).
 
 ## Private, and light
 
-Out of the box the app makes no internet connections of its own. Four things do, and each is off until you switch it on:
+Out of the box the app makes no internet connections of its own. Six things do, and each is off until you switch it on:
 
 - **Phone notices** go through [ntfy](https://ntfy.sh) or a server of your own, and leave out file and project names unless you allow them. Answering from the phone is a separate switch, because the command itself then travels too.
 - **GitHub builds** are asked for through your own `gh` program, only after you push.
 - **Lyrics** come from [lrclib.net](https://lrclib.net). The song's title, artist, album and length are sent there, for music apps only, never for browser tabs.
+- **Weather** comes from [Open-Meteo](https://open-meteo.com). Twice an hour it is asked about the town you chose, not about where you are.
+- **Your calendar** is read from the private link you paste, every 15 minutes, straight from Google, Outlook or wherever it lives. The link is kept encrypted on your PC.
 - **Updates**: once a day it can look for a new version. Nothing about you is sent, and only an update signed with the right key is installed. [How it works](docs/updates.md).
 
-The live page for the phone is served by your PC to your own network, never through the internet. It is off until you switch it on. It is not encrypted, so leave it off on networks you share with strangers.
+The live page for the phone, and sending files to and from it, work between your PC and your phone on your own network, never through the internet. Both are off until you switch them on. They are not encrypted, so leave them off on networks you share with strangers.
 
 At rest it uses less than 0.6% of one processor core and 24 MB of memory, [measured on one PC](docs/performance.md).
 

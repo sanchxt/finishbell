@@ -16,6 +16,8 @@ interface IActions
     void Answer(Request r, bool allow); void AnswerQuestion(Request r); void Release(Request r);
     void OpenPath(string path); void OpenLink(string url); void Copy(string text); void Menu();
     void ThenMenu(Job j); void MissedSeen(); void SceneOpen(string name); void SceneSave(); void SceneClose(); IReadOnlyList<string> SceneNames { get; } string? SceneNow { get; }
+    (bool Plugged, int Percent)? Battery { get; } (string Mark, string Title, string Detail)? Sky { get; } IReadOnlyList<Event> Soon { get; }
+    Send Sender { get; }
     float[] Levels { get; }
     ID2D1Bitmap? Art(MediaState m); ID2D1Bitmap? Preview(string path);
     Color4 Tint { get; }
@@ -90,9 +92,23 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         _say = (key, text, p, DateTime.UtcNow.AddSeconds(seconds)); _dirty = true; }
     public void ShowVolume(float v)
     {
-        if (_volUntil < DateTime.UtcNow) _vol.Snap(v);
-        _vol.To(v, 0.18, 1); _volUntil = DateTime.UtcNow.AddSeconds(1.3); _dirty = true;
+        ShowLevel("volume", v, false);
     }
+    string _level = "volume"; bool _levelOff; Pop? _pop; DateTime _popUntil;
+    /// <summary>A bar for something that was turned up or down: volume or brightness.</summary>
+    public void ShowLevel(string what, float v, bool off)
+    {
+        if (_volUntil < DateTime.UtcNow || _level != what) _vol.Snap(v); _level = what; _levelOff = off; _popUntil = default;
+        _vol.To(v, 0.18, 1); _volUntil = DateTime.UtcNow.AddSeconds(set.PopSeconds); _dirty = true;
+    }
+    /// <summary>A few words about something that just changed. It gives way to a question that waits for an answer.</summary>
+    public void Show(Pop p) { if (Suppressed || Open || _slots.Count > 0 && _slots[0].Kind == Kind.Request) return; _pop = p; _popUntil = DateTime.UtcNow.AddSeconds(set.PopSeconds * (p.Long ? 3 : 1)); _volUntil = default; _dirty = true; }
+    /// <summary>Seconds until something that only shows for a moment has to go.</summary>
+    public double Due()
+    {
+        var now = DateTime.UtcNow; double d = double.MaxValue; void Look(ref DateTime t) { if (t == default) return; if (t <= now) { t = default; _dirty = true; } else d = Math.Min(d, (t - now).TotalSeconds); } Look(ref _volUntil); Look(ref _popUntil); return d;
+    }
+    public string? Popped => _popUntil > DateTime.UtcNow ? _pop!.Text : _volUntil > DateTime.UtcNow ? $"{_level} {Math.Round(_vol.Target * 100)}{(_levelOff ? " off" : "")}" : null;
 
     Slot Focused()
     {
@@ -131,7 +147,11 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         }
         else if (vol)
         {
-            key = "volume"; size = new(210, PillH); radius = PillH / 2; draw = VolumePill;
+            key = "volume"; size = new(210, PillH); radius = PillH / 2; draw = LevelPill;
+        }
+        else if (_popUntil > DateTime.UtcNow && _pop is { } pop)
+        {
+            key = "pop:" + pop.Text; radius = PillH / 2; size = new(PopWidth(pop), PillH); draw = r => PopPill(r, pop);
         }
         else if (_say is { } say)
         {
@@ -171,7 +191,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
 
         // Asking for attention is done with light, not colour: a highlight circles the edge while someone
         // waits on you, and passes once when something finishes. Failure is the only thing that is red.
-        bool asking = _slots.Count > 0 && _slots[0].Kind == Kind.Request, failed = _say is { P: Phase.Failed };
+        bool asking = _slots.Count > 0 && _slots[0].Kind == Kind.Request, failed = _say is { P: Phase.Failed } && key != "volume" && !key.StartsWith("pop:");
         _glowColour = failed ? Ui.Red : Ui.White;
         _glow.To(failed ? 0.5 : asking ? 0.05 : 0, 0.5, 1);
         _asking = asking; _beam.To(asking ? (Open ? 0.55 : 0.9) : 0, 0.6, 1);
@@ -210,6 +230,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         if (key == "media") return new(key, Kind.Media, 0, hub.Media);
         if (key == "away") return new(key, Kind.Away, 0, null);
         if (key.StartsWith("note:") && hub.Notices.FirstOrDefault(n => n.Key == key[5..]) is { } note) return new(key, Kind.Notice, 0, note);
+        if (key == "send") return new(key, Kind.Send, 0, hub.Link);
         if (key == "scene") return new(key, Kind.Job, 0, SceneMark);
         if (key == "update") return new(key, Kind.Job, 0, UpdateMark);
         return new(key, key == "agents" ? Kind.Agents : key.StartsWith("timer") ? Kind.Timer : Kind.Idle, 0, null);
@@ -220,11 +241,11 @@ sealed partial class View(Hub hub, Settings set, IActions act)
 
     /// <summary>Something decorative is moving (sound bars, a working agent), which only needs a gentle frame rate.</summary>
     public bool Ambient => !Suppressed && (_slots.Any(s => s is { Kind: Kind.Media, Ref: MediaState { Playing: true } } && Visible(s.Key)) || _slots.Any(s => s.Kind == Kind.Agents && Visible(s.Key) && hub.Sessions.Values.Any(x => x.State == AgentState.Working))
-        || _slots.Any(s => s is { Kind: Kind.Job, Ref: Job { Phase: Phase.Running, Progress: null } } && Visible(s.Key)) || _slots.Any(s => s is { Kind: Kind.Timer, Ref: CountDown { Rang: true } })
+        || _slots.Any(s => s is { Kind: Kind.Job, Ref: Job { Phase: Phase.Running, Progress: null } } && Visible(s.Key)) || _slots.Any(s => s is { Kind: Kind.Timer, Ref: CountDown { Rang: true } }) || !Open && _slots.Count > 0 && _slots[0].Ref is Send.Link { Phone: null }
         || Sweeping || (Open && _slots.Count > 0 && _slots[0].Ref is Request { Settled: { } t } && DateTime.UtcNow - t < TimeSpan.FromSeconds(2)));
     bool Visible(string key) => _heroes.TryGetValue(key, out var h) && h.Wanted;
     /// <summary>Text on screen that counts time.</summary>
-    public bool Ticking => !Suppressed && (_slots.Count > 0 || _say != null || _volUntil > DateTime.UtcNow);
+    public bool Ticking => !Suppressed && (Open || _slots.Count > 0 || _say != null || _volUntil > DateTime.UtcNow || _popUntil > DateTime.UtcNow);
 
     /// <returns>True while anything is still springing.</returns>
     public bool Step(double dt)

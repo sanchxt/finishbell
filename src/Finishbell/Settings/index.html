@@ -110,6 +110,7 @@ kbd { display: inline-block; padding: 5px 8px; border-radius: 7px; background: v
 .acts { display: flex; gap: 8px; } .topic { user-select: text; } .note.bad { color: var(--bad); }
 main h2 { font-size: 17px; margin: 28px 0 10px; }
 .txt:disabled { opacity: .5; }
+.acts .field { font-weight: 400; width: 190px; background: var(--fill); padding: 6px 10px; margin: 0; } .pick button small { display: block; color: var(--soft); font-size: 12.5px; }
 
 /* ---- welcome ---- */
 .hello { position: fixed; inset: 0; background: var(--bg); display: grid; grid-template-rows: 1fr auto; z-index: 5; transition: opacity .45s, visibility .45s; }
@@ -275,8 +276,56 @@ function github() {
     sw.disabled = true; const r = await call("settings", { github: v }); sw.disabled = false; sub.className = r.ok ? "" : "err"; sub.textContent = r.ok ? text : r.data?.error ?? "Finishbell is not running."; if (r.ok) S = r.data; return r.ok })
   return el("div", { className: "row" }, el("div", {}, el("b", {}, "GitHub builds"), sub), sw)
 }
+/** A part that only shows while its switch is on. */
+const under = (key, title, text, ...rows) => { const more = el("div", { className: "more" + (S[key] ? " on" : "") }, el("div", {}, ...rows)); return [row(title, text, toggle(S[key], title, (v) => { more.classList.toggle("on", v); return save({ [key]: v }) })), more] }
+const off = "Finishbell is not running."
+
+/** The town is looked up only when asked, and only its place is kept. */
+function weather() {
+  const now = el("small", {}), list = el("div", { className: "pick" }); let t, tries = 0
+  const say = (text, bad) => { now.textContent = text; now.className = bad ? "err" : "" }
+  const look = async () => { clearTimeout(t); if (!S.weather) return; if (!S.weatherName) return say("Choose your town first."); const r = await call("load"); if (!now.isConnected) return; if (r.data) S.weatherNow = r.data.weatherNow; say(S.weatherNow ?? "Asking for the weather…"); if (!S.weatherNow) { if (++tries < 8) t = setTimeout(look, 900); else say("The weather service could not be reached. It tries again by itself.", true) } }
+  const find = async (name) => {
+    if (!name) return; say("Looking…"); const r = await call("places", { name }); if (!r.ok) return say(r.data?.error ? r.data.error + "." : off, true)
+    say(r.data.length ? "Which one?" : "No town with that name.", !r.data.length)
+    list.replaceChildren(...r.data.map((p) => { const b = el("button", {}, el("span", {}, p.name, el("small", {}, p.where))); b.onclick = async () => { list.replaceChildren(); town.value = p.name; tries = 0; await save({ weatherName: p.name, weatherLat: p.lat, weatherLon: p.lon }); S.weatherNow = null; say("Asking for the weather…"); setTimeout(look, 900) }; return b }))
+  }
+  const town = el("input", { type: "text", className: "field", value: S.weatherName, placeholder: "Town or postcode", spellcheck: false, ariaLabel: "Town", maxLength: 80 }); town.onkeydown = (e) => { if (e.key === "Enter") find(town.value.trim()) }
+  setTimeout(look, 0)
+  const group = el("div", { className: "group" }, ...under("weather", "Weather", "Now, and today’s high and low. Off until you switch it on.",
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Town"), now), el("div", { className: "acts" }, town, button("Find", () => find(town.value.trim())))), el("div", {}, list),
+    row("Degrees", null, seg("Degrees", [["auto", "As usual here"], ["c", "°C"], ["f", "°F"]], S.weatherUnit, (x) => save({ weatherUnit: x }))),
+    row("Where it comes from", "Open-Meteo, a free service. Twice an hour it is asked about the town you chose, not about where you are.", button("open-meteo.com", () => call("site", { of: "weather" })))))
+  $("[role=switch]", group).addEventListener("click", () => { tries = 0; setTimeout(look, 300) }); return group
+}
+
+const WHERE = { google: "On a computer, open Google Calendar, then Settings. Choose your calendar on the left, scroll to “Integrate calendar” and copy “Secret address in iCal format”.", outlook: "In Outlook on the web, open Settings, Calendar, then Shared calendars. Under “Publish a calendar” choose yours with all details, publish it, and copy the ICS link.", icloud: "On iCloud.com or a Mac, open Calendar, click the share symbol next to yours, switch on Public Calendar and copy the link. Anyone who has that link can see it.", other: "Look for a link that ends in .ics, often called iCal or “subscribe”." }
+function calendar() {
+  const list = el("div", {}), msg = el("small", {}, "It stays on this PC, encrypted."), how = el("small", {}, WHERE.google)
+  const draw = () => list.replaceChildren(...(S.calendars ?? []).map((c, i) => el("div", { className: "row" }, el("div", {}, el("b", {}, c.name), el("small", { className: c.problem ? "err" : "" }, c.problem ? c.problem + "." : c.name === c.service ? "Followed" : c.service)), button("Remove", async (b) => { b.disabled = true; const r = await call("calendars", { remove: i }); if (r.ok) S.calendars = r.data; draw() }))))
+  const link = el("input", { type: "password", className: "field", placeholder: "Paste the link here", spellcheck: false, autocomplete: "off", ariaLabel: "Calendar link", maxLength: 2000 })
+  const add = async (b) => { const v = link.value.trim(); if (!v) return; b.disabled = true; msg.className = ""; msg.textContent = "Looking…"; const r = await call("calendars", { link: v }); b.disabled = false; msg.className = r.ok ? "" : "err"; msg.textContent = r.ok ? "Added." : r.data?.error ? r.data.error + "." : off; if (r.ok) { S.calendars = r.data; link.value = ""; draw() } }
+  const go = button("Add", add); link.onkeydown = (e) => { if (e.key === "Enter") add(go) }; draw()
+  return el("div", { className: "group" }, ...under("calendar", "Next event", "From Google, Outlook, iCloud or any other calendar that gives you a private link. No sign-in, and Finishbell can only read.", list,
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Calendar link"), msg), el("div", { className: "acts" }, link, go)),
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Where to find it"), how), seg("Where to find it", [["google", "Google"], ["outlook", "Outlook"], ["icloud", "iCloud"], ["other", "Other"]], "google", (x) => (how.textContent = WHERE[x]))),
+    row("Look ahead", null, seg("Look ahead", [[12, "12 hours"], [24, "1 day"], [72, "3 days"], [168, "A week"]], S.calendarHours, (x) => save({ calendarHours: x }))),
+    row("Events to show", "With a Join button when there is a link to a meeting.", seg("Events to show", [[1, "1"], [2, "2"], [3, "3"]], S.calendarCount, (x) => save({ calendarCount: x })))))
+}
+
+function sending() {
+  const where = el("small", {}, S.sendTo), msg = el("small", {}, "On the island: a code for the phone’s camera. Files can also be dropped there, or added from the file shelf.")
+  const folder = async () => { const r = await call("pick-folder"); if (!r.ok || !r.data?.path) return; await save({ sendFolder: r.data.path }); where.textContent = S.sendTo; draw() }
+  const back = el("span", {}), draw = () => back.replaceChildren(...S.sendFolder ? [button("Usual folder", async () => { await save({ sendFolder: "" }); where.textContent = S.sendTo; draw() })] : []); draw()
+  return el("div", { className: "group" }, ...under("send", "Send to and from my phone", "Files, photos, text and links, both ways. Nothing to install on the phone.",
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Try it"), msg), button("Show the code", async () => { const r = await call("send"); msg.className = r.ok ? "" : "err"; msg.textContent = r.ok ? "It is on the island now." : r.data?.error ? r.data.error + "." : off })),
+    flag("sendAsk", "Ask before each file", "Off: whoever scans the code can send files until the link ends. On: you accept or decline, with the names in front of you."),
+    row("The link ends after", "Each transfer starts the time again. You can end it earlier on the island.", seg("The link ends after", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"]], S.sendMinutes, (x) => save({ sendMinutes: x }))),
+    el("div", { className: "row" }, el("div", {}, el("b", {}, "Files from the phone go to"), where), el("div", { className: "acts" }, back, button("Open", () => call("folder", { of: "send" })), button("Change", folder)))))
+}
+
 /** What is switched on right now that leaves this PC. */
-const online = () => [S.phone && "phone notices, through " + S.phoneServer.replace(/^https?:\/\//, ""), S.github && "GitHub builds, through your own gh", S.lyrics && "song names, to find lyrics at lrclib.net", S.updateCheck && S.updates?.possible && "a daily look for a new version"].filter(Boolean)
+const online = () => [S.weather && S.weatherName && "the place of " + S.weatherName + ", for the weather from open-meteo.com", S.calendar && S.calendars?.length && "a look at your calendar " + (S.calendars.length > 1 ? "links" : "link") + " every 15 minutes", S.phone && "phone notices, through " + S.phoneServer.replace(/^https?:\/\//, ""), S.github && "GitHub builds, through your own gh", S.lyrics && "song names, to find lyrics at lrclib.net", S.updateCheck && S.updates?.possible && "a daily look for a new version"].filter(Boolean)
 
 const SOUNDS = [["bell", "Bell"], ["marimba", "Marimba"], ["glass", "Glass"], ["musicbox", "Music box"], ["drop", "Drop"], ["windows", "Windows"]]
 const muted = () => S.muted && new Date(S.muted) > new Date()
@@ -326,6 +375,17 @@ const PAGES = {
       el("div", { className: "group" }, row("When nothing is happening", null, seg("When nothing is happening", [["sliver", "Thin line"], ["hidden", "Hidden"]], S.idle, (x) => save({ idle: x }))), row("Distance from the edge", null, r), flag("hoverOpens", "Open on hover", "Off: click it to open.")),
       el("div", { className: "group" }, flag("hideInFullscreen", "Hide in full screen", "Stays out of games, films and presentations."), flag("hideFromCapture", "Hide from screen sharing", "You still see it. Recordings and calls do not."), flag("shelf", "File shelf", "Drop files on the island, then drag them out or paste them somewhere else. The files stay where they are."), flag("autoStart", "Start with Windows")), sounds()]
   },
+  "Open card": () => [el("h1", {}, "Open card"), el("p", {}, "What the island shows when you open it and nothing is running."),
+    el("div", { className: "group" }, flag("homeClock", "Time"), flag("homeDate", "Date"), flag("homeBattery", "Battery", S.hasBattery ? null : "This PC has none right now."), flag("homeTimers", "Timer buttons"), flag("homeScenes", "Scene buttons")), weather(), calendar(),
+    el("p", { className: "note" }, "Weather and calendar use the internet, and only while they are on. Everything else stays on this PC.")],
+  "Pop-ups": () => [el("h1", {}, "Pop-ups"), el("p", {}, "A short word when something small changes. They stay away in full screen, while the island is open and while an agent waits for your answer."),
+    el("div", { className: "group" }, ...under("popVolume", "Volume", "However you change it: keys, headphones, the taskbar.", ...[row("Hide the one from Windows", S.volumeTaken ? "Another program uses the volume keys, so this does not work right now." : "Windows has no switch for it, so Finishbell answers the volume keys itself. A Windows update could break that. Windows gets its keys back in full screen and when Finishbell closes.", toggle(S.hideWindowsVolume, "Hide the one from Windows", (v) => save({ hideWindowsVolume: v })))]),
+      flag("popBrightness", "Brightness", "For laptop screens. Windows does not say when an external monitor changes."), flag("popMic", "Microphone", "When it is muted or unmuted in Windows, for example with a key on the keyboard. A mute button inside Teams or Discord is not seen.")),
+    el("div", { className: "group" }, ...under("popPower", "Charger and battery", "Plugged in, unplugged and running low.", row("Battery is low at", null, seg("Battery is low at", [[0, "Never"], [10, "10%"], [20, "20%"], [30, "30%"]], S.popLow, (x) => save({ popLow: x })))),
+      flag("popBluetooth", "Headphones and Bluetooth", "What connects and disconnects, with its battery if it tells Windows.")),
+    el("div", { className: "group" }, row("Show them for", null, seg("Show them for", [[1, "1 s"], [2, "2 s"], [3, "3 s"], [5, "5 s"]], S.popSeconds, (x) => save({ popSeconds: x }))))],
+  Sending: () => [el("h1", {}, "Sending"), el("p", {}, "Between this PC and your phone, straight over your own Wi-Fi."), sending(),
+    el("p", { className: "note" }, "Use this only on networks you trust, like the one at home. Each link is secret, works for one phone and ends by itself, but what you send is not encrypted on the way. Nothing goes through the internet. Windows may ask once whether to let Finishbell through its firewall: choose private networks.")],
   Scenes: () => {
     const list = el("div", { className: "group" }), msg = el("p", { className: "note" }), say = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", !!bad) }
     const about = "A scene remembers which windows are open and where. Browsers come back without their tabs, and closing a scene closes only what it opened."
@@ -420,6 +480,9 @@ const PAGES = {
       ...list("When it is done", "Away", ["While you were away", "What finished, what failed and who is waiting", set("away")], ["Tell my phone", "When something finishes, fails or needs you", set("phone")], ["Allow or deny from the phone", "For agents, while you are away", S.phone ? set("phoneAnswer") : "Off"], ["Live page for the phone", "Progress and the newest frame, on your own network", set("phoneView")], ["Then…", "Open the result, open a scene, sleep or shut down when a job ends"]),
       ...list("Overnight", "Overnight", ["Stay awake while work is running", "And with the lid closed, if you like", set("keepAwake")], ["Warn me early", "A waiting restart, the battery, a full drive", set("warnTrouble")], ["Pick up after a restart", "Run it again, reopen agents, put windows back", set("pickup")], ["Notice stuck work", "Waiting for an answer, gone quiet or far too slow", set("watchStuck")], ["Go on after a usage limit", "For agents that would stop there", set("resumeLimits")]),
       ...list("Music", "Music", ["Whatever is playing", "Cover, play, skip and volume, and the position in players that allow it. Apple Music too", set("media")], ["Lyrics", "Line by line, for music apps", set("lyrics")]),
+      ...list("At a glance", "Open card", ["Time, date and battery", "When you open the island and nothing is running", S.homeClock || S.homeDate || S.homeBattery ? "On" : "Off"], ["Weather", "For the town you choose", set("weather")], ["Next event", "From your calendar, with a button to join the meeting", set("calendar")]),
+      ...list("Small changes", "Pop-ups", ["Volume", "And without the one from Windows, if you like", set("popVolume")], ["Brightness", "For laptop screens", set("popBrightness")], ["Microphone", "Muted or on", set("popMic")], ["Charger and battery", "Plugged in, unplugged, running low", set("popPower")], ["Headphones and Bluetooth", "Connected and disconnected, with the battery", set("popBluetooth")]),
+      ...list("Phone and PC", "Sending", ["Send files, photos and text", "Both ways, over your own Wi-Fi, by scanning a code", set("send")]),
       ...list("On your desk", "Scenes", ["Scenes", "Save which windows are open and where, and bring them back"], ["Timers", "From the island or a terminal"], ["Sounds", "When something finishes, fails or needs you", S.sounds ? muted() ? "Muted" : "On" : "Off"], ["File shelf", "Park files on the island on their way to another window", S.shelf ? "On" : "Off"]), ...list("To share", "Week", ["Your week", "A picture that says how long this PC worked for you", set("countWeek")])]
   },
   About: () => { const b = (t, op) => { const x = el("button", { className: "txt" }, t); x.onclick = () => call(op); return x }
@@ -462,7 +525,7 @@ function welcome() {
   let n = 0; const turn = setInterval(() => (pill.dataset.s = ++n % 4), 2300)
   const found = TOOLS.some(([id]) => S.connections?.[id]?.found)
   const pages = [
-    el("div", { className: "page" }, el("div", { className: "stage" }, pill), el("h1", {}, "See what you’re waiting on."), el("p", {}, "Renders, builds, coding agents and your music, in one small island at the top of the screen.")),
+    el("div", { className: "page" }, el("div", { className: "stage" }, pill), el("h1", {}, "See what you’re waiting on."), el("p", {}, "Renders, builds, coding agents, your music and the time, in one small island at the top of the screen.")),
     el("div", { className: "page" }, el("h1", {}, "Connect your tools"), el("p", {}, found ? "Here is what Finishbell found on this PC. You can change this at any time." : "Nothing to connect yet. Music already works, and any command can be followed."), found ? tools(true) : null),
     el("div", { className: "page" }, el("h1", {}, "It lives up there."), el("p", {}, "Move the mouse to the top of the screen to open it. When there is nothing to say, it shrinks to a thin line."), el("div", { className: "group" }, flag("autoStart", "Start with Windows"), row("Open it from the keyboard", null, el("span", {}, ...["Ctrl", "Alt", "M"].map((k) => el("kbd", {}, k)))))),
   ]

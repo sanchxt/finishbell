@@ -47,6 +47,16 @@ sealed class Settings
     public bool WatchStuck { get; set; } = true; public int StuckMinutes { get; set; } = 10;
     public bool ExplainRisk { get; set; } = true;          // one line about what cannot be undone, on approvals
     public bool ResumeLimits { get; set; }                 // agents that stop at a usage limit go on by themselves afterwards
+    // The card when nothing is running: every part has a switch
+    public bool HomeClock { get; set; } = true; public bool HomeDate { get; set; } = true; public bool HomeBattery { get; set; } = true; public bool HomeTimers { get; set; } = true; public bool HomeScenes { get; set; } = true;
+    public bool Weather { get; set; } public string WeatherName { get; set; } = ""; public double WeatherLat { get; set; } public double WeatherLon { get; set; } // from open-meteo.com
+    public string WeatherUnit { get; set; } = "auto";      // "c", "f", or what this country uses
+    public bool Calendar { get; set; } public int CalendarHours { get; set; } = 24; public int CalendarCount { get; set; } = 2; // the links themselves are in calendars.dat
+    public bool Send { get; set; } public string SendFolder { get; set; } = ""; // files and text between this PC and a phone; "" is Downloads\Finishbell
+    public int SendMinutes { get; set; } = 10; public bool SendAsk { get; set; } // how long a link works; ask before every file that comes in
+    public bool PopVolume { get; set; } = true; public bool PopBrightness { get; set; } = true; public bool PopMic { get; set; } = true; public bool PopPower { get; set; } = true; public bool PopBluetooth { get; set; } = true;
+    public int PopLow { get; set; } = 20;                  // say so when the battery falls to this many percent; 0 never
+    public double PopSeconds { get; set; } = 2; public bool HideWindowsVolume { get; set; } // Windows has no switch for its own volume pop-up
     public bool Welcomed { get; set; }
 
     [JsonIgnore] public static string Home { get; } = Environment.GetEnvironmentVariable("FINISHBELL_HOME") is { Length: > 0 } h

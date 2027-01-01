@@ -5,7 +5,7 @@ using Vortice.Direct2D1;
 namespace Finishbell.Services;
 
 enum Phase { Running, Done, Failed }
-enum Kind { Idle, Media, Job, Agents, Request, Timer, Away, Notice }
+enum Kind { Idle, Media, Job, Agents, Request, Timer, Away, Notice, Send }
 enum AgentState { Idle, Working, Waiting, Done, Failed }
 
 /// <summary>Anything with a beginning and an end: a render, a build, an export.</summary>
@@ -75,7 +75,7 @@ sealed class Session
 sealed class Notice
 {
     public required string Key; public required string Title; public string Icon = "\uE946", Dismiss = "Dismiss"; public int Priority = 60; public DateTime At = DateTime.UtcNow;
-    public readonly List<Line> Rows = []; public Action? Gone;
+    public readonly List<Line> Rows = []; public Action? Gone; public (string Label, Action Do)? Also;
     /// <param name="Button">What a click on the row does, in a word or two; empty when there is nothing to do.</param>
     public sealed record Line(string Id, string Title, string Detail = "", string Button = "", Action? Do = null);
 }
@@ -132,6 +132,8 @@ sealed class Hub(Action<Action> post)
     public readonly List<Entry> Missed = [];
     public readonly List<Notice> Notices = [];
     public MediaState? Media;
+    /// <summary>The link a phone can send and fetch files with, while there is one.</summary>
+    public Send.Link? Link;
     public readonly Usual Usual = new();
     public event Action? Changed;
     public event Action<Job>? Finished;
@@ -154,6 +156,7 @@ sealed class Hub(Action<Action> post)
             l.Add(new("job:" + j.Id, Kind.Job, j.Phase switch { Phase.Failed => 80, Phase.Done => 70, _ => 50 }, j));
         }
         foreach (var n in Notices) l.Add(new("note:" + n.Key, Kind.Notice, n.Priority, n));
+        if (Link is { } link) l.Add(new("send", Kind.Send, 40, link));
         if (Missed.Count > 0) l.Add(new("away", Kind.Away, 75, null));
         int agents = 0;
         foreach (var s in Sessions.Values)
@@ -229,7 +232,7 @@ sealed class Hub(Action<Action> post)
     {
         j.Phase = p; j.Ended = DateTime.UtcNow; j.Eta = null;
         if (p == Phase.Done) { j.SetProgress(1); if (j.Key.Length > 0) Usual.Add(j.Key, j.Elapsed.TotalSeconds); }
-        Say("job:" + j.Id, p == Phase.Done ? j.Icon == "record" ? j.Title : $"{j.Title} done" : $"{j.Title} failed", p);
+        Say("job:" + j.Id, p == Phase.Done ? j.Icon is "record" or "phone" ? j.Title : $"{j.Title} done" : $"{j.Title} failed", p);
         Finished?.Invoke(j); Touch();
     }
 

@@ -49,6 +49,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Settings\index.html" LogicalName="settings.html" WithCulture="false" />
     <EmbeddedResource Include="Settings\live.html" LogicalName="live.html" WithCulture="false" />
+    <EmbeddedResource Include="Settings\send.html" LogicalName="send.html" WithCulture="false" />
     <EmbeddedResource Include="Render\island.vs.cso" LogicalName="island.vs" WithCulture="false" />
     <EmbeddedResource Include="Render\island.ps.cso" LogicalName="island.ps" WithCulture="false" />
   </ItemGroup>

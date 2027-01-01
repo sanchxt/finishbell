@@ -57,7 +57,9 @@ python tests/risk.py
 - **Nothing goes online by itself.** A feature that needs the internet is off until someone switches it on, and says what it sends.
 - **Light at rest.** If it watches something, measure what that costs.
 
-Left out on purpose: a mascot, chat, notes, weather, a calendar, dictation, a launcher and a clipboard list.
+Left out on purpose: a mascot, chat, notes, dictation, a launcher and a clipboard list.
+
+The open card shows the time, the weather and the next event, and small pop-ups say what just changed. They are there for a glance: each has its own switch, and none of them should grow into an app of its own.
 
 ## Sending a change
 

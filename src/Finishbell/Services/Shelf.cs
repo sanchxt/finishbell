@@ -10,18 +10,22 @@ sealed class Shelf(Hub hub, Settings set, Func<nint> window)
 {
     public const string Key = "shelf"; readonly List<string> _files = []; public IReadOnlyList<string> Files => _files;
 
-    public void Follow() { DragAcceptFiles(window(), set.Shelf); if (!set.Shelf && _files.Count > 0) { _files.Clear(); hub.Untell(Key); } }
+    public void Follow() { DragAcceptFiles(window(), set.Shelf || set.Send); if (!set.Shelf && _files.Count > 0) { _files.Clear(); hub.Untell(Key); } }
 
-    public void Dropped(nint drop)
+    public static List<string> FilesOf(nint drop)
     {
-        try { uint n = DragQueryFileW(drop, uint.MaxValue, null, 0); for (uint i = 0; i < Math.Min(n, 200); i++) { var b = new char[32768]; uint k = DragQueryFileW(drop, i, b, (uint)b.Length); if (k > 0) Add(new string(b, 0, (int)k)); } } finally { DragFinish(drop); } Show();
+        var l = new List<string>(); uint n = DragQueryFileW(drop, uint.MaxValue, null, 0); for (uint i = 0; i < Math.Min(n, 200); i++) { var b = new char[32768]; uint k = DragQueryFileW(drop, i, b, (uint)b.Length); if (k > 0) l.Add(new string(b, 0, (int)k)); } return l;
     }
+    public static void Done(nint drop) => DragFinish(drop);
+    public void Put(params IEnumerable<string> files) { foreach (var f in files) Add(f); Show(); }
+    /// <summary>Sends what is on the shelf to a phone, when that is switched on.</summary>
+    public Action? ToPhone;
     void Add(string f) { _files.RemoveAll(x => x.Equals(f, StringComparison.OrdinalIgnoreCase)); if (_files.Count < 200) _files.Insert(0, f); }
 
     public void Show()
     {
         _files.RemoveAll(f => !File.Exists(f) && !Directory.Exists(f)); if (_files.Count == 0) { hub.Untell(Key); return; }
-        var n = new Notice { Key = Key, Title = _files.Count == 1 ? Path.GetFileName(_files[0].TrimEnd('\\')) : $"{_files.Count} files", Icon = "\uE8B7", Priority = 8, Dismiss = "Clear", Gone = _files.Clear }; int room = _files.Count > 1 ? 5 : 6;
+        var n = new Notice { Key = Key, Title = _files.Count == 1 ? Path.GetFileName(_files[0].TrimEnd('\\')) : $"{_files.Count} files", Icon = "\uE8B7", Priority = 8, Dismiss = "Clear", Gone = _files.Clear, Also = set.Send && ToPhone != null ? ("Send to phone", ToPhone) : null }; int room = _files.Count > 1 ? 5 : 6;
         if (_files.Count > 1) n.Rows.Add(new("all", "All of them", "Drag this out, or click to copy", "Copy", () => Copy("all")));
         for (int i = 0; i < Math.Min(room, _files.Count); i++) { string f = _files[i]; bool last = i == room - 1 && _files.Count > room; n.Rows.Add(last ? new("rest", $"And {_files.Count - i} more", "", "", null) : new(f, Path.GetFileName(f.TrimEnd('\\')) is { Length: > 0 } name ? name : f, Directory.Exists(f) ? "Folder" : Size(f), "Copy", () => Copy(f))); }
         hub.Tell(n, false);

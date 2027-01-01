@@ -49,7 +49,7 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
         {
             if (who.Length == 0) { File.Delete(FileName); return; }
             var o = new JsonObject { ["visit"] = Visit(), ["at"] = _saved.ToString("o"), ["jobs"] = new JsonArray([.. jobs.Select(j => (JsonNode)Of(j)), .. _fell.Values.Select(f => f.Item.DeepClone())]), ["agents"] = new JsonArray([.. agents.Select(s => (JsonNode)Of(s))]) };
-            File.WriteAllBytes(FileName + ".tmp", Seal(Encoding.UTF8.GetBytes(o.ToJsonString()), true)); File.Move(FileName + ".tmp", FileName, true);
+            File.WriteAllBytes(FileName + ".tmp", Sealed.Close(Encoding.UTF8.GetBytes(o.ToJsonString()))); File.Move(FileName + ".tmp", FileName, true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("pickup: " + e.Message); }
     }
@@ -64,7 +64,7 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
 
     public void Start()
     {
-        if (!set.Pickup) return; JsonObject? o = null; try { if (File.Exists(FileName)) o = JsonNode.Parse(Seal(File.ReadAllBytes(FileName), false)) as JsonObject; } catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidDataException) { Log.Write("pickup: " + e.Message); }
+        if (!set.Pickup) return; JsonObject? o = null; try { if (File.Exists(FileName)) o = JsonNode.Parse(Sealed.Open(File.ReadAllBytes(FileName))) as JsonObject; } catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidDataException) { Log.Write("pickup: " + e.Message); }
         var windows = Scenes.Kept() is { } kept && kept.Visit != Visit() ? kept.At : (DateTime?)null; if (windows != null) Scenes.SetAside(); if (o != null && Hub.Str(o, "visit") == Visit()) o = null; if (o == null && windows == null) return;
         var at = DateTime.TryParse(Hub.Str(o, "at"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : windows ?? DateTime.UtcNow; var jobs = (o?["jobs"] as JsonArray)?.OfType<JsonObject>().ToList() ?? []; var agents = (o?["agents"] as JsonArray)?.OfType<JsonObject>().ToList() ?? []; if (o != null) try { File.Delete(FileName); } catch (IOException) { }
         if (DateTime.UtcNow - at > TimeSpan.FromDays(3)) return;
@@ -162,14 +162,6 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
     // ---- small print ----
 
     [DllImport("kernel32.dll")] static extern bool SetStdHandle(int which, nint h);
-    [StructLayout(LayoutKind.Sequential)] struct BLOB { public int Size; public nint Data; }
-    static byte[] Seal(byte[] b, bool on)
-    {
-        nint p = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, p, b.Length); var i = new BLOB { Size = b.Length, Data = p };
-        try { if (!(on ? CryptProtectData(ref i, null, 0, 0, 0, 1, out var o) : CryptUnprotectData(ref i, 0, 0, 0, 0, 1, out o))) throw new InvalidDataException("the file belongs to another account"); var r = new byte[o.Size]; Marshal.Copy(o.Data, r, 0, r.Length); Awake.LocalFree(o.Data); return r; } finally { Marshal.FreeHGlobal(p); }
-    }
-    [DllImport("crypt32.dll", CharSet = CharSet.Unicode)] static extern bool CryptProtectData(ref BLOB i, string? name, nint e, nint r, nint p, uint f, out BLOB o);
-    [DllImport("crypt32.dll")] static extern bool CryptUnprotectData(ref BLOB i, nint name, nint e, nint r, nint p, uint f, out BLOB o);
     [DllImport("advapi32.dll")] static extern bool OpenProcessToken(nint p, uint a, out nint t);
     [DllImport("advapi32.dll")] static extern bool GetTokenInformation(nint t, int cls, byte[] b, int n, out int got);
     [DllImport("wevtapi.dll", CharSet = CharSet.Unicode)] static extern nint EvtQuery(nint s, string path, string query, uint flags);

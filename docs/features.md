@@ -74,6 +74,43 @@ The same list is in Settings > Features, with what is switched on for you.
 
 Apple Music tells Windows that its position can't be changed. Finishbell therefore moves the slider in Apple Music's own window, which may be minimised but must be open.
 
+## At a glance
+
+What the island shows when you open it and nothing is running. Each has its own switch in Settings > Open card.
+
+| | |
+| --- | --- |
+| Time, date, battery | Battery only on a PC that has one |
+| Weather | Now, and today's high and low, for a town you choose. Off until you switch it on. From [Open-Meteo](https://open-meteo.com) |
+| Next event | From Google, Outlook, iCloud or any calendar with a private iCal link, up to eight of them. No sign-in. A Join button for Meet, Teams, Zoom and others. Off until you switch it on |
+
+## Small pop-ups
+
+Each has its own switch in Settings > Pop-ups, where you also choose how long they stay.
+
+| | When |
+| --- | --- |
+| Volume | It changes, however you change it. The pop-up from Windows can be hidden for the volume keys |
+| Brightness | It changes on a laptop screen. Windows does not say when an external monitor changes |
+| Microphone | It is muted or unmuted in Windows. Not by a button inside a meeting app |
+| Charger and battery | Plugged in, unplugged, running low |
+| Headphones and Bluetooth | Connected and disconnected, with the battery if the device tells Windows |
+
+They stay away in full screen, while the island is open and while an agent waits for an answer.
+
+## Phone and PC
+
+Off until you switch it on in Settings > Sending. Scan the code on the island with the phone's camera: the page that opens sends and receives, and there is nothing to install.
+
+| | |
+| --- | --- |
+| From the phone | Photos, files, text and links. Files go to Downloads\Finishbell, or a folder you choose, and onto the file shelf if it is on. Text waits on the island until you copy it |
+| From the PC | Drop files on the island, pick them, send them from the shelf, or add what you copied |
+| The link | Secret, for one phone, and gone after 10 minutes without a transfer, or as long as you choose |
+| Asking first | If you like, accept or decline each time, with the names in front of you |
+
+Both have to be on the same network, and what you send is not encrypted on the way. Use it on networks you trust.
+
 ## When it is done, and the rest
 
 | | |
@@ -95,5 +132,6 @@ Apple Music tells Windows that its position can't be changed. Finishbell therefo
 - Spotify and other music players, and agents running inside Orca or T3 Code.
 - `aerender`, the After Effects command line.
 - A real sleep or shutdown at the end of a job, a real shutdown being held, and an agent going on by itself after a usage limit.
-- The live page opened from a real phone, through the Windows firewall.
+- The live page, and sending, with a real phone through the Windows firewall.
+- The pop-ups for brightness and the charger on a real laptop, and headphones that really connect. They were tested with stand-ins.
 - Four of the rules that say what a command would do: download and run, encoded PowerShell, shadow copies, and switching Defender off. Their examples alone set off Windows Defender.

@@ -15,7 +15,7 @@ sealed class Awake(Hub hub, Settings set, Func<bool> answersByPhone)
     /// <summary>Asked for by hand in the tray menu: until then, or until switched off when it is MaxValue.</summary>
     public DateTime? Until;
     /// <summary>For tests: pretend to run on a battery with this much left.</summary>
-    public int? Pretend;
+    public int? Pretend; public bool PretendPlugged;
 
     /// <summary>What would be lost by stopping now, in the order it should be named.</summary>
     public List<string> Work() => [.. hub.Jobs.Values.Where(Counts).OrderByDescending(j => j.Progress ?? 0).Select(j => j.Title), .. hub.Sessions.Values.Where(s => s.State == AgentState.Working).Select(s => $"{s.AgentName} in {s.Project}")];
@@ -41,10 +41,12 @@ sealed class Awake(Hub hub, Settings set, Func<bool> answersByPhone)
         foreach (int kind in new[] { 1, 3 }) if (!(on ? PowerSetRequest(_ask, kind) : PowerClearRequest(_ask, kind))) Log.Write($"power request {kind}: {Marshal.GetLastPInvokeError()}");
     }
 
-    public (bool Plugged, int Percent) Power()
+    /// <summary>Nothing on a PC without one.</summary>
+    public (bool Plugged, int Percent)? Battery()
     {
-        if (Pretend is { } p) return (false, p); if (!GetSystemPowerStatus(out var s) || (s.Battery & 128) != 0) return (true, 100); return (s.Line != 0, s.Percent > 100 ? 100 : s.Percent);
+        if (Pretend is { } p) return (PretendPlugged, p); if (!GetSystemPowerStatus(out var s) || (s.Battery & 128) != 0) return null; return (s.Line != 0, s.Percent > 100 ? 100 : s.Percent);
     }
+    public (bool Plugged, int Percent) Power() => Battery() ?? (true, 100);
     /// <summary>Minutes without input until Windows puts this PC to sleep, or null when it never does.</summary>
     public static int? SleepsAfter(bool plugged)
     {

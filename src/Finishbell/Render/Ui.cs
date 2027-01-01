@@ -135,6 +135,8 @@ sealed class Ui
         => Text(glyph, new Rect(centre.X - size, centre.Y - size, size * 2, size * 2), new Font(Face.Icon, size), c, Align.Center);
 
     public void Round(Rect r, float radius, Color4 c) => _c.FillRoundedRectangle(new RoundedRectangle(ToRaw(r), radius, radius), B(c));
+    /// <summary>Sharp edges, for things a camera has to read.</summary>
+    public void Box(Rect r, Color4 c) { _c.AntialiasMode = AntialiasMode.Aliased; _c.FillRectangle(ToRaw(r), B(c)); _c.AntialiasMode = AntialiasMode.PerPrimitive; }
     public void RoundLine(Rect r, float radius, Color4 c, float w = 1) => _c.DrawRoundedRectangle(new RoundedRectangle(ToRaw(r), radius, radius), B(c), w);
     public void Circle(Vector2 p, float r, Color4 c) => _c.FillEllipse(new Ellipse(p, r, r), B(c));
     public void CircleLine(Vector2 p, float r, Color4 c, float w) => _c.DrawEllipse(new Ellipse(p, r, r), B(c), w);

@@ -157,11 +157,11 @@ sealed class Host : IDisposable
             if (Quit) break;
             double now = _clock.Elapsed.TotalSeconds;
             if (now >= _nextSecond) { _nextSecond = Math.Floor(now) + 1; SecondTick?.Invoke(); if (_view.Ticking) _view.Dirty(); }
-            Pointer(now);
+            Pointer(now); double due = _view.Due();
             bool frame = _view.IsDirty || _wasMoving || (_view.Ambient && now >= _nextAmbient);
             if (frame) { Frame(); continue; }
             if (_settledAt >= 0 && !_trimmed && now - _settledAt > 5 && !_view.Ambient) { _trimmed = true; _gpu?.Trim(); }
-            double until = Math.Min(_nextSecond, _view.Ambient ? _nextAmbient : double.MaxValue);
+            double until = Math.Min(Math.Min(_nextSecond, now + due), _view.Ambient ? _nextAmbient : double.MaxValue);
             if (_enterAt >= 0 || _leaveAt >= 0 || _down || _view.Open) until = Math.Min(until, now + 0.03);
             Win.MsgWaitForMultipleObjectsEx(0, null, (uint)Math.Clamp((until - now) * 1000, 1, 1000), 0x1CFF, 4);
         }
