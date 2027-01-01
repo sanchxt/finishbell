@@ -54,6 +54,7 @@ finishbell timer 10m Tea
 
 **Everyday things, each with its own switch**
 - Open it for the time, date and battery, the weather, and your next event with a button to join the meeting.
+- A small desktop widget with the same, if you like, wherever you drag it.
 - Send files, photos and text between your phone and your PC by scanning a code. Nothing to install on the phone.
 - Small pop-ups for volume, brightness, the microphone, the charger, and headphones that connect.
 

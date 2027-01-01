@@ -108,8 +108,10 @@ What the island shows when you open it and nothing is running. Each has its own 
 | | |
 | --- | --- |
 | Time, date, battery | Battery only on a PC that has one |
-| Weather | Now, and today's high and low, for a town you choose. Off until you switch it on. From [Open-Meteo](https://open-meteo.com) |
+| Weather | Now, and today's high and low, for a town you choose. While something runs it is a thin line below it, with the time. Off until you switch it on. From [Open-Meteo](https://open-meteo.com) |
 | Next event | From Google, Outlook, iCloud or any calendar with a private iCal link, up to eight of them. No sign-in. A Join button for Meet, Teams, Zoom and others. Off until you switch it on |
+
+The same can lie on your desktop as a small card: switch on **Desktop widget** in the tray menu or in Settings > Open card. Drag it where you like, on any screen. It shows the weather, the time and date, and your next events, each with its own switch. It stays behind your windows unless you keep it above them.
 
 ## Small pop-ups
 

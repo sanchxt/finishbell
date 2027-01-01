@@ -54,7 +54,7 @@ sealed class Host : IDisposable
 
     // ---- placement ----
 
-    static List<(nint H, MONITORINFOEX I)> Monitors()
+    public static List<(nint H, MONITORINFOEX I)> Monitors()
     {
         var l = new List<(nint, MONITORINFOEX)>();
         Win.EnumDisplayMonitors(0, 0, (nint m, nint _, ref RECT _, nint _) => { var i = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() }; if (Win.GetMonitorInfoW(m, ref i)) l.Add((m, i)); return true; }, 0);
@@ -71,13 +71,18 @@ sealed class Host : IDisposable
         return all.FirstOrDefault(m => (m.I.dwFlags & 1) != 0) is { H: not 0 } pr ? pr : all[0];
     }
 
+    public static float ScaleOf(nint monitor)
+    {
+        if (float.TryParse(Environment.GetEnvironmentVariable("FINISHBELL_SCALE"), System.Globalization.CultureInfo.InvariantCulture, out float fs)) return Math.Clamp(fs, 0.5f, 4); // larger, for recordings
+        return Win.GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 && dpi > 0 ? dpi / 96f : 1;
+    }
+
     /// <summary>Puts the island on the chosen monitor, rebuilding the canvas only when size or scale changed.</summary>
     public void Place(bool force = false)
     {
         var (h, info) = PickMonitor();
         if (h == 0) return;
-        Win.GetDpiForMonitor(h, 0, out uint dpi, out _);
-        float scale = float.TryParse(Environment.GetEnvironmentVariable("FINISHBELL_SCALE"), System.Globalization.CultureInfo.InvariantCulture, out float fs) ? Math.Clamp(fs, 0.5f, 4) : dpi / 96f; // larger, for recordings
+        float scale = ScaleOf(h);
         int w = (int)MathF.Round(View.CanvasW * scale), hh = (int)MathF.Round(View.CanvasH * scale);
         var m = info.rcMonitor; double at = m.L + Math.Clamp(_set.Along, 0, 1) * m.W;
         int x = m.W <= w ? m.L + (m.W - w) / 2 : Math.Clamp((int)Math.Round(at - w / 2.0), m.L, m.R - w), y = _set.Edge == "bottom" ? info.rcWork.B - hh : m.T;

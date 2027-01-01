@@ -32,7 +32,7 @@ sealed partial class View
         if (set.HomeDate) _ui.Text(Day(now), new Rect(x, y, set.HomeClock ? r.Width - 40 : 210, 22), set.HomeClock ? BodyFont : TitleFont, set.HomeClock ? Ui.Dim : Ui.White);
         y = r.Y + HeadH;
 
-        if (act.Sky is { } sky) { HomeLine("sky", r, y, sky.Title, sky.Detail, "", () => act.OpenLink("https://open-meteo.com/")); WeatherMark(new(x + 12, y + 23), 11, sky.Mark); y += LineH; }
+        if (act.Sky is { } sky) { HomeLine("sky", r, y, sky.Title, sky.Detail, "", () => act.OpenLink("https://open-meteo.com/")); WeatherMark(_ui, new(x + 12, y + 23), 11, sky.Mark); y += LineH; }
         int n = 0; foreach (var e in act.Soon)
         {
             string id = "event" + n++; HomeLine(id, r, y, e.Title, Calendars.When(e), e.Join.Length > 0 ? "Join" : "", e.Join.Length > 0 ? () => act.OpenLink(e.Join) : null);
@@ -57,8 +57,18 @@ sealed partial class View
         foreach (var s in hub.Shown().Take(2)) { SessionRow(s, new Rect(r.X + 8, y, r.Width - 16, 54)); y += 54; }
     }
 
+    const float StripH = 38;
+    /// <summary>The weather would never be seen by someone who always has an agent or music in the island, so it also gets a thin line below those. Not below a question or a list that wants an answer.</summary>
+    bool Stripped(Kind k) => set.WeatherBusy && act.Sky != null && k is (Kind.Agents or Kind.Media or Kind.Job or Kind.Timer);
+    void Strip(Rect r)
+    {
+        if (act.Sky is not { } sky) return; float x = r.X + Pad, end = r.X + r.Width - Pad, y = r.Y + 9; _ui.Line(new(x, r.Y), new(end, r.Y), Ui.A(Ui.White, 0.09f), 1);
+        string t = DateTime.Now.ToString("t"); float w = _ui.Measure(t, CompactDim).X + 2; WeatherMark(_ui, new(x + 12, y + 10), 9, sky.Mark);
+        _ui.Text(sky.Title, new Rect(x + 34, y, end - w - 12 - x - 34, 20), CompactFont, Ui.White); _ui.Text(t, new Rect(end - w, y, w, 20), CompactDim, Ui.Dim, Align.Right);
+    }
+
     /// <summary>The day the way this country writes it, without the year: everyone knows which one it is.</summary>
-    static string Day(DateTime d)
+    internal static string Day(DateTime d)
     {
         var c = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat; string md = d.ToString("m"); string w = c.GetDayName(d.DayOfWeek); return w.Length == 0 ? md : $"{char.ToUpper(w[0])}{w[1..]}, {md}";
     }
@@ -84,25 +94,25 @@ sealed partial class View
         _ui.Path(bolt, Ui.Ink, true, 2.6f * k); _ui.Path(bolt, Ui.White);
     }
 
-    void WeatherMark(Vector2 c, float r, string mark)
+    internal static void WeatherMark(Ui ui, Vector2 c, float r, string mark)
     {
-        void Sun(Vector2 o, float s) { _ui.Circle(o, s * 0.46f, Ui.White); for (int i = 0; i < 8; i++) { float a = i * MathF.Tau / 8; var d = new Vector2(MathF.Cos(a), MathF.Sin(a)); _ui.Line(o + d * s * 0.72f, o + d * s * 0.95f, Ui.White, s * 0.16f); } }
+        void Sun(Vector2 o, float s) { ui.Circle(o, s * 0.46f, Ui.White); for (int i = 0; i < 8; i++) { float a = i * MathF.Tau / 8; var d = new Vector2(MathF.Cos(a), MathF.Sin(a)); ui.Line(o + d * s * 0.72f, o + d * s * 0.95f, Ui.White, s * 0.16f); } }
         void Cloud(Vector2 o, float s, float edge = 0)
         {
-            var col = edge > 0 ? Ui.Ink : Ui.White; _ui.Circle(o + new Vector2(-0.42f, 0.12f) * s, s * 0.36f + edge, col); _ui.Circle(o + new Vector2(0.06f, -0.16f) * s, s * 0.48f + edge, col); _ui.Circle(o + new Vector2(0.52f, 0.14f) * s, s * 0.34f + edge, col);
-            _ui.Round(new Rect(o.X - 0.78f * s - edge, o.Y + 0.02f * s - edge, 1.64f * s + 2 * edge, 0.46f * s + 2 * edge), 0.23f * s + edge, col);
+            var col = edge > 0 ? Ui.Ink : Ui.White; ui.Circle(o + new Vector2(-0.42f, 0.12f) * s, s * 0.36f + edge, col); ui.Circle(o + new Vector2(0.06f, -0.16f) * s, s * 0.48f + edge, col); ui.Circle(o + new Vector2(0.52f, 0.14f) * s, s * 0.34f + edge, col);
+            ui.Round(new Rect(o.X - 0.78f * s - edge, o.Y + 0.02f * s - edge, 1.64f * s + 2 * edge, 0.46f * s + 2 * edge), 0.23f * s + edge, col);
         }
         void Fall(int n, Action<Vector2> one) { for (int i = 0; i < n; i++) one(c + new Vector2((i - (n - 1) / 2f) * 0.5f, 0.68f) * r); }
         var up = c + new Vector2(0, -0.2f) * r;
         switch (mark)
         {
             case "sun": Sun(c, r); break;
-            case "moon": _ui.Circle(c, r * 0.78f, Ui.White); _ui.Circle(c + new Vector2(0.42f, -0.3f) * r, r * 0.68f, Ui.Ink); break;
+            case "moon": ui.Circle(c, r * 0.78f, Ui.White); ui.Circle(c + new Vector2(0.42f, -0.3f) * r, r * 0.68f, Ui.Ink); break;
             case "part": Sun(c + new Vector2(0.3f, -0.34f) * r, r * 0.74f); Cloud(c + new Vector2(-0.12f, 0.26f) * r, r * 0.86f, 2); Cloud(c + new Vector2(-0.12f, 0.26f) * r, r * 0.86f); break;
-            case "fog": for (int i = 0; i < 4; i++) { float w = i is 1 or 2 ? 0.9f : 0.6f; _ui.Line(c + new Vector2(-w, -0.6f + i * 0.4f) * r, c + new Vector2(w, -0.6f + i * 0.4f) * r, Ui.White, r * 0.17f); } break;
-            case "rain": Cloud(up, r); Fall(3, p => _ui.Line(p + new Vector2(0.08f, -0.14f) * r, p + new Vector2(-0.1f, 0.24f) * r, Ui.White, r * 0.15f)); break;
-            case "snow": Cloud(up, r); Fall(3, p => _ui.Circle(p + new Vector2(0, 0.06f) * r, r * 0.12f, Ui.White)); break;
-            case "storm": Cloud(up, r); _ui.Path([c + new Vector2(0.2f, 0.34f) * r, c + new Vector2(-0.24f, 0.78f) * r, c + new Vector2(0.02f, 0.78f) * r, c + new Vector2(-0.12f, 1.14f) * r, c + new Vector2(0.34f, 0.64f) * r, c + new Vector2(0.08f, 0.64f) * r], Ui.White); break;
+            case "fog": for (int i = 0; i < 4; i++) { float w = i is 1 or 2 ? 0.9f : 0.6f; ui.Line(c + new Vector2(-w, -0.6f + i * 0.4f) * r, c + new Vector2(w, -0.6f + i * 0.4f) * r, Ui.White, r * 0.17f); } break;
+            case "rain": Cloud(up, r); Fall(3, p => ui.Line(p + new Vector2(0.08f, -0.14f) * r, p + new Vector2(-0.1f, 0.24f) * r, Ui.White, r * 0.15f)); break;
+            case "snow": Cloud(up, r); Fall(3, p => ui.Circle(p + new Vector2(0, 0.06f) * r, r * 0.12f, Ui.White)); break;
+            case "storm": Cloud(up, r); ui.Path([c + new Vector2(0.2f, 0.34f) * r, c + new Vector2(-0.24f, 0.78f) * r, c + new Vector2(0.02f, 0.78f) * r, c + new Vector2(-0.12f, 1.14f) * r, c + new Vector2(0.34f, 0.64f) * r, c + new Vector2(0.08f, 0.64f) * r], Ui.White); break;
             default: Cloud(c, r); break;
         }
     }

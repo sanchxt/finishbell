@@ -50,7 +50,10 @@ sealed class Settings
     // The card when nothing is running: every part has a switch
     public bool HomeClock { get; set; } = true; public bool HomeDate { get; set; } = true; public bool HomeBattery { get; set; } = true; public bool HomeTimers { get; set; } = true; public bool HomeScenes { get; set; } = true;
     public bool Weather { get; set; } public string WeatherName { get; set; } = ""; public double WeatherLat { get; set; } public double WeatherLon { get; set; } // from open-meteo.com
-    public string WeatherUnit { get; set; } = "auto";      // "c", "f", or what this country uses
+    public bool WeatherBusy { get; set; } = true; public string WeatherUnit { get; set; } = "auto";      // "c", "f", or what this country uses
+    // The card on the desktop: what it shows, whether it lies above other windows, and how far it is from which corner
+    public bool Widget { get; set; } public bool WidgetWeather { get; set; } = true; public bool WidgetTime { get; set; } = true; public bool WidgetEvents { get; set; } = true; public bool WidgetOnTop { get; set; }
+    public string WidgetDisplay { get; set; } = "primary"; public double WidgetX { get; set; } = 24; public double WidgetY { get; set; } = 24; public bool WidgetRight { get; set; } = true; public bool WidgetBottom { get; set; }
     public bool Calendar { get; set; } public int CalendarHours { get; set; } = 24; public int CalendarCount { get; set; } = 2; // the links themselves are in calendars.dat
     public bool Send { get; set; } public string SendFolder { get; set; } = ""; // files and text between this PC and a phone; "" is Downloads\Finishbell
     public string SendPhotos { get; set; } = ""; public bool SendOpen { get; set; } // another folder for photos and videos; show what arrived in its folder

@@ -40,6 +40,10 @@ for _ in call("POST", "/v1/calendars", {}): call("POST", "/v1/calendars", {"remo
 sets(**ON, weather=False, calendar=False, weatherName="", weatherUnit="c", media=False); time.sleep(1.5); ok("nothing is asked for while it is off", SEEN == [], SEEN); i = card("plain"); ok("timers and scenes are there", "t5" in i and "ssave" in i, i)
 c, l = post("/v1/places", {"name": "Spring field&x=1"}); ok("finding a town", c == 200 and l == [{"name": "Springfield", "where": "Illinois, United States", "lat": 39.8, "lon": -89.64}], l); ok("what is typed stays one word in the address", "name=Spring%20field%26x%3D1&" in SEEN[-1], SEEN[-1])
 sets(weather=True, weatherName="Springfield", weatherLat=39.8, weatherLon=-89.64); ok("the weather", until(lambda: home()["sky"] == "0°  Light rain"), home()); ok("only the rounded place is sent", "latitude=39.8&longitude=-89.64&" in SEEN[-1] and "Springfield" not in SEEN[-1], SEEN[-1])
+hgt = lambda: state()["pill"][3]
+job("strip", title="Night render", state="running", progress=.4); card("strip"); tall = hgt(); sets(weatherBusy=False); card("nostrip"); ok("a thin line below what is running, with its own switch", 36 < tall - hgt() < 40, (tall, hgt())); sets(weatherBusy=True)
+for k in ("s1", "s2"): hook("claude", {"hook_event_name": "UserPromptSubmit", "session_id": k, "cwd": "D:\\work\\" + k, "prompt": "Make the page faster"})
+call("POST", "/v1/open", {"focus": "agents"}); card("stripagents"); [hook("claude", {"hook_event_name": "SessionEnd", "session_id": k}) for k in ("s1", "s2")]; call("DELETE", "/v1/activities/strip"); time.sleep(.5)
 sets(weatherUnit="f"); ok("in Fahrenheit", home()["sky"] == "31°  Light rain", home()); sets(weatherUnit="c")
 CAL["text"] = ics(("Design review", at(12), "LOCATION:https://meet.google.com/abc-defg-hij"), ("Lunch with a name that is far too long to fit into one line of it", at(95), "X-A:b"), ("Later", at(300), "X-A:b"), ("Next week", at(60 * 24 * 6), "X-A:b"))
 for bad in ("hello", "http://example.com/a.ics", "file:///c:/a.ics", "http://127.0.0.1:8797/page"): c, r = post("/v1/calendars", {"link": bad}); ok("not a calendar: " + bad, c == 409 and len(r["error"]) > 10, r)

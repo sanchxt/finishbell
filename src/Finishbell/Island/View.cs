@@ -137,13 +137,13 @@ sealed partial class View(Hub hub, Settings set, IActions act)
             var body = CardSize(f);
             float extra = others.Count == 0 || f.Kind == Kind.Request ? 0 : others.Count * RowH + 9;
             if (f.Kind == Kind.Request) others.Clear();
-            size = new(body.X, MathF.Min(body.Y + extra, CanvasH - 40));
+            float strip = Stripped(f.Kind) && body.Y + extra + StripH <= CanvasH - 40 ? StripH : 0; size = new(body.X, MathF.Min(body.Y + extra + strip, CanvasH - 40));
             key = "card:" + f.Key; radius = 32;
             CardHeroes(f, size);
             for (int i = 0; i < others.Count; i++) RowHero(others[i], size, body.Y + 5 + i * RowH);
             draw = r =>
             {
-                Card(f, new Rect(r.X, r.Y, r.Width, body.Y));
+                Card(f, new Rect(r.X, r.Y, r.Width, body.Y)); if (strip > 0) Strip(new Rect(r.X, r.Y + body.Y + extra, r.Width, StripH));
                 if (others.Count == 0) return;
                 _ui.Line(new(r.X + 20, r.Y + body.Y), new(r.X + r.Width - 20, r.Y + body.Y), Ui.A(Ui.White, 0.09f), 1);
                 for (int i = 0; i < others.Count; i++) Row(others[i], new Rect(r.X + 8, r.Y + body.Y + 5 + i * RowH, r.Width - 16, RowH));

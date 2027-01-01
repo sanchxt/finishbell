@@ -36,7 +36,7 @@ sealed class App : IActions
         _hub.Announce += (_, _, p) => { if (p != Phase.Running) Sound(p == Phase.Done ? Moment.Done : Moment.Failed); };
         _hub.Announce += Note; _hub.Finished += AndThen;
         _hub.Changed += Keys;
-        _host.Message += OnMessage; _host.SecondTick += Second;
+        _host.Message += OnMessage; _host.SecondTick += Second; _widget = new(_host, _set, this) { Menu = WidgetMenu };
         _fore = (_, ev, w, obj, _, _, _) => { if (obj == 0) Foreground(); };
     }
 
@@ -51,7 +51,7 @@ sealed class App : IActions
         _hub.Usual.On = _set.LearnTimes; _hub.Usual.Load(); _away.Load(); _week.Load(); _watch.Start(); _github.Start(); _updates.Start(); _live.Follow(); _shelf.Follow(); _calendars.Load(); _pops.Start(() => _host.Input); VolumeKeys(); Rescan(); _pickup.Start();
         Log.Write($"started, port {_api.Port}");
         _host.Run();
-        _send.Stop("Finishbell closes"); _awake.Stop(); _names.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _host.Dispose(); Log.Write("stopped: " + _why);
+        _send.Stop("Finishbell closes"); _awake.Stop(); _names.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _widget.Dispose(); _host.Dispose(); Log.Write("stopped: " + _why);
     }
 
     /// <summary>Starts a new copy, which waits for this one to close. The settings window closes too, because its files move as well.</summary>
@@ -83,7 +83,7 @@ sealed class App : IActions
         if (_set.Github && _tick % 5 == 0) foreach (var s in _hub.Sessions.Values) _github.Folder(s.Cwd);
         _updates.Tick(); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick(); _names.Tick(); if (_find.On) _found = DateTime.UtcNow; else if (_found != default && DateTime.UtcNow - _found > TimeSpan.FromSeconds(30)) { _found = default; _icons.Drop(); }
         if (_set.Display == "cursor" && !_host.View.Open) _host.Place();
-        Foreground(); if (_tick % 5 == 0) _host.Raise();
+        Foreground(); if (_tick % 5 == 0) _host.Raise(); _widget.Refresh(_full);
     }
 
     void Foreground()
@@ -93,8 +93,9 @@ sealed class App : IActions
         if (full != _full)
         {
             _full = full; VolumeKeys(); SearchKeys(); _host.View.Suppressed = full; if (full) { foreach (var r in _hub.Requests.Where(r => !(r.Remote && _away.Gone)).ToList()) r.Answer.TrySetResult(null); _host.Close(); }
-            _host.View.Dirty();
+            _host.View.Dirty(); _widget.Refresh(full);
         }
+        _widget.Front(f);
         // Someone who switches to the terminal wants to answer there. Codex only shows its own prompt once the island lets go.
         if (!_set.AskWhenAgentFocused) foreach (var r in _hub.Requests.Where(r => !(r.Remote && _away.Gone) && r.Session is { Desktop: false } s && s.Window == f && f != 0).ToList()) Release(r);
         // Going back to the agent's own window counts as having seen its result.
@@ -180,15 +181,22 @@ sealed class App : IActions
         nint aw = Win.CreatePopupMenu(); var till = _awake.Until; Win.AppendMenuW(aw, _set.KeepAwake ? 8u : 0, 30, "While work is running"); Win.AppendMenuW(aw, 0x800, 0, null); foreach (int h in new[] { 1, 2, 4, 8 }) Win.AppendMenuW(aw, 0, 30 + h, h == 1 ? "For 1 hour" : $"For {h} hours"); Win.AppendMenuW(aw, till == DateTime.MaxValue ? 8u : 0, 39, "Until I switch it off"); if (till != null && till != DateTime.MaxValue) Win.AppendMenuW(aw, 8, 39 + 1, $"Until {till.Value.ToLocalTime():t}");
         Win.AppendMenuW(m, 0x10, aw, "Stay awake"); Win.AppendMenuW(m, 0, 7, "Can I leave?"); if (_set.Send) Win.AppendMenuW(m, 0, 6, "Send to or from your phone");
         nint mv = Win.CreatePopupMenu(); for (int i = 0; i < Spots.Length; i++) { if (i == 3) Win.AppendMenuW(mv, 0x800, 0, null); Win.AppendMenuW(mv, _set.Edge == Spots[i].Edge && Math.Abs(_set.Along - Spots[i].Along) < 0.01 ? 8u : 0, 20 + i, Spots[i].Name); }
-        Win.AppendMenuW(m, 0x10, mv, "Position");
+        Win.AppendMenuW(m, 0x10, mv, "Position"); Win.AppendMenuW(m, _set.Widget ? 8u : 0, 11, "Desktop widget");
         var up = _updates.MenuItem; Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, up.On ? 0 : 1u, 8, up.Text); Win.AppendMenuW(m, 0, 9, "Quit " + Name);
         Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input);
         int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
-        if (c == 10) _host.Search(toggle: false); else if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
+        if (c == 10) _host.Search(toggle: false); else if (c == 11) { _set.Widget = !_set.Widget; Apply(); } else if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
         else if (c == 6) { if (_send.Start() is { } no) _host.View.Announce("send", no, Phase.Failed); } else if (c == 7) LeaveCheck(); else if (c == 30) { _set.KeepAwake = !_set.KeepAwake; Apply(); } else if (c is > 30 and < 39) _awake.Until = DateTime.UtcNow.AddHours(c - 30); else if (c is 39 or 40) _awake.Until = c == 40 || _awake.Until == DateTime.MaxValue ? null : DateTime.MaxValue;
         else if (c is >= 20 and < 26) { (_, _set.Edge, _set.Along) = Spots[c - 20]; Apply(); } else if (c == 4) SceneSave(); else if (c == 5) SceneClose();
         else if (c == 3) { _set.Media = !_set.Media; Apply(); }
         else if (c is >= 50 and < 60) { _set.Muted = c == 50 ? null : c == 59 ? DateTime.MaxValue : DateTime.UtcNow.AddMinutes(MuteMinutes[c - 51]); Apply(); }
+    }
+
+    void WidgetMenu()
+    {
+        nint m = Win.CreatePopupMenu(); Win.AppendMenuW(m, _set.WidgetOnTop ? 8u : 0, 1, "Keep above other windows"); Win.AppendMenuW(m, 0, 2, "Choose what it shows"); Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, 0, 3, "Hide widget");
+        Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input); int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
+        if (c == 1) { _set.WidgetOnTop = !_set.WidgetOnTop; Apply(); } else if (c == 2) OpenSettings("--page \"Open card\""); else if (c == 3) { _set.Widget = false; Apply(); }
     }
 
     void LeaveCheck() { _care.Show(); _host.OpenCard(true, "note:check"); }
@@ -329,6 +337,7 @@ sealed class App : IActions
         if (c == 0) return; j.Then = c switch { 2 => "open", 3 => "sleep", 4 => "shutdown", >= 10 => "scene:" + names[c - 10], _ => "" }; _hub.Touch();
     }
     public void MissedSeen() => _away.Clear();
+    readonly Widget _widget;
     readonly bool _test = Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
 
     // ---- actions from the island ----
@@ -428,7 +437,7 @@ sealed class App : IActions
 
     void Apply()
     {
-        _set.Save(); _host.CaptureAffinity(); RegisterOpenKey(_set.Hotkeys); Keys(); VolumeKeys(); SearchKeys(); if (!_set.Search && _find.On) _host.Close(); _pops.Follow(); Foreground(); _host.Place(); _host.Raise();
+        _set.Save(); _host.CaptureAffinity(); RegisterOpenKey(_set.Hotkeys); Keys(); VolumeKeys(); SearchKeys(); if (!_set.Search && _find.On) _host.Close(); _pops.Follow(); Foreground(); _host.Place(); _host.Raise(); _widget.Capture(); _widget.Refresh(_full); _widget.Level();
         if (_set.Media) { _media.Enable(true); if (_hub.Media == null) _ = _media.Start(); } else _media.Enable(false);
         _host.View.Dirty();
     }
@@ -490,6 +499,7 @@ sealed class App : IActions
                 case ("GET", "/v1/bars") when _test: { var t = Stopwatch.StartNew(); var a = new JsonArray([.. Taskbar.Read().Select(b => (JsonNode)new JsonObject { ["app"] = b.App, ["name"] = b.Name, ["value"] = b.Value })]); return (200, new JsonObject { ["bars"] = a, ["ms"] = t.Elapsed.TotalMilliseconds }); }
                 case ("POST", "/v1/test") when _test:
                     if (Hub.Str(r.Body, "crash") != null) { new Thread(() => throw new InvalidOperationException("test crash")).Start(); }
+                    if (r.Body["widget"] is JsonObject card) return (200, await OnUi(() => { if (Hub.Num(card, "x") is { } wx && Hub.Num(card, "y") is { } wy) { _widget.PutAt((int)wx, (int)wy); _widget.Refresh(_full); } var a = _widget.At; return (JsonNode)new JsonObject { ["shown"] = _widget.Shown, ["window"] = (long)_widget.Window, ["says"] = _widget.Said, ["at"] = new JsonArray(a.L, a.T, a.R, a.B), ["from"] = new JsonArray(_set.WidgetDisplay, _set.WidgetX, _set.WidgetY, _set.WidgetRight, _set.WidgetBottom) }; }));
                     if (r.Body["risk"] is JsonArray risks) return (200, new JsonArray([.. risks.OfType<JsonObject>().Select(x => Risk.Of(Hub.Str(x, "tool") ?? "Bash", x["input"] as JsonObject ?? new() { ["command"] = Hub.Str(x, "command") }, Hub.Str(x, "cwd") ?? @"D:\work\shop") is { } k ? (JsonNode)new JsonObject { ["level"] = k.Level, ["line"] = k.Line } : null)]));
                     if (Hub.Str(r.Body, "ics") is { } ics) { var (calName, items) = Ics.Read(ics); DateTime T(string k) => DateTime.Parse(Hub.Str(r.Body, k)!, null, System.Globalization.DateTimeStyles.AdjustToUniversal); return (200, new JsonObject { ["name"] = calName, ["events"] = new JsonArray([.. Ics.Between(items, T("from"), T("to")).OrderBy(e => e.Start).Select(e => (JsonNode)new JsonArray(e.Title, e.Start.ToString("s"), e.End.ToString("s"), e.AllDay, e.Join))]) }); }
                     if (Hub.Str(r.Body, "container") is { } box) return (200, new JsonObject { ["level"] = await Pops.Battery(new Guid(box)) });
@@ -544,7 +554,7 @@ sealed class App : IActions
         _set.PhoneView = n.PhoneView; if (n.PhoneViewKey == "new" || n.PhoneView && _set.PhoneViewKey.Length < 20) _set.PhoneViewKey = Live.NewKey(); _live.Follow(); _set.Shelf = n.Shelf; _shelf.Follow();
         _set.KeepAwake = n.KeepAwake; _set.AwakeBattery = n.AwakeBattery <= 0 ? 0 : Math.Clamp(n.AwakeBattery, 10, 90); _set.AwakeLid = n.AwakeLid; _set.WarnTrouble = n.WarnTrouble; _set.WarnShutdown = n.WarnShutdown; _set.Pickup = n.Pickup; _set.WatchStuck = n.WatchStuck; _set.StuckMinutes = Math.Clamp(n.StuckMinutes, 2, 240); _set.ExplainRisk = n.ExplainRisk; _set.ResumeLimits = n.ResumeLimits;
         _set.HomeClock = n.HomeClock; _set.HomeDate = n.HomeDate; _set.HomeBattery = n.HomeBattery; _set.HomeTimers = n.HomeTimers; _set.HomeScenes = n.HomeScenes; _set.Calendar = n.Calendar; _set.CalendarHours = Math.Clamp(n.CalendarHours, 1, 24 * 7); _set.CalendarCount = Math.Clamp(n.CalendarCount, 1, 3);
-        _set.Weather = n.Weather; _set.WeatherName = Hub.Clip(n.WeatherName.Trim(), 60)!; _set.WeatherLat = double.IsFinite(n.WeatherLat) ? Math.Clamp(n.WeatherLat, -90, 90) : 0; _set.WeatherLon = double.IsFinite(n.WeatherLon) ? Math.Clamp(n.WeatherLon, -180, 180) : 0; _set.WeatherUnit = n.WeatherUnit is "c" or "f" ? n.WeatherUnit : "auto"; _weather.Follow();
+        _set.Weather = n.Weather; _set.WeatherBusy = n.WeatherBusy; _set.Widget = n.Widget; _set.WidgetWeather = n.WidgetWeather; _set.WidgetTime = n.WidgetTime; _set.WidgetEvents = n.WidgetEvents; _set.WidgetOnTop = n.WidgetOnTop; _set.WeatherName = Hub.Clip(n.WeatherName.Trim(), 60)!; _set.WeatherLat = double.IsFinite(n.WeatherLat) ? Math.Clamp(n.WeatherLat, -90, 90) : 0; _set.WeatherLon = double.IsFinite(n.WeatherLon) ? Math.Clamp(n.WeatherLon, -180, 180) : 0; _set.WeatherUnit = n.WeatherUnit is "c" or "f" ? n.WeatherUnit : "auto"; _weather.Follow();
         _set.Send = n.Send; static string Dir(string d) => (d = d.Trim()).Length > 2 && d.Length < 240 && char.IsAsciiLetter(d[0]) && d[1] == ':' && d[2] is '\\' or '/' && d.IndexOfAny(Path.GetInvalidPathChars()) < 0 ? d : ""; _set.SendFolder = Dir(n.SendFolder); _set.SendPhotos = Dir(n.SendPhotos); _set.SendOpen = n.SendOpen; _set.SendMinutes = Math.Clamp(n.SendMinutes, 1, 120); _set.SendAsk = n.SendAsk; _shelf.Follow(); _send.Tick();
         _set.PopVolume = n.PopVolume; _set.PopBrightness = n.PopBrightness; _set.PopMic = n.PopMic; _set.PopPower = n.PopPower; _set.PopBluetooth = n.PopBluetooth; _set.PopLow = n.PopLow <= 0 ? 0 : Math.Clamp(n.PopLow, 5, 50); _set.PopSeconds = double.IsFinite(n.PopSeconds) ? Math.Clamp(n.PopSeconds, 1, 6) : 2; _set.HideWindowsVolume = n.HideWindowsVolume;
         _set.Search = n.Search; if (Hotkey(n.SearchKeys) != null) _set.SearchKeys = n.SearchKeys; _set.SearchFiles = n.SearchFiles; _set.SearchInside = n.SearchInside; _set.SearchSums = n.SearchSums; _set.SearchDo = n.SearchDo; if (_set.SearchLearn && !n.SearchLearn) _find.Forget(); _set.SearchLearn = n.SearchLearn; _set.SearchWeb = n.SearchWeb is "google" or "bing" or "duckduckgo" ? n.SearchWeb : "";
