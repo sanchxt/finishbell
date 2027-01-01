@@ -11,7 +11,7 @@ namespace Finishbell.Island;
 interface IActions
 {
     void MediaToggle(); void MediaNext(); void MediaPrev(); void MediaSeek(double fraction);
-    float Volume(float delta);
+    float Volume(float delta); float VolumeTo(float v);
     void Type(Request q, bool on); void Jump(Slot s); void JumpSession(Session s);
     void Answer(Request r, bool allow); void AnswerQuestion(Request r); void Release(Request r);
     void OpenPath(string path); void OpenLink(string url); void Copy(string text); void Menu();
@@ -109,7 +109,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
     /// <summary>Seconds until something that only shows for a moment has to go.</summary>
     public double Due()
     {
-        var now = DateTime.UtcNow; double d = double.MaxValue; void Look(ref DateTime t) { if (t == default) return; if (t <= now) { t = default; _dirty = true; } else d = Math.Min(d, (t - now).TotalSeconds); } Look(ref _volUntil); Look(ref _popUntil); return d;
+        var now = DateTime.UtcNow; double d = double.MaxValue; if (_volUntil != default && _ui?.Hover == "level") _volUntil = now.AddSeconds(Math.Max(0.8, (_volUntil - now).TotalSeconds)); void Look(ref DateTime t) { if (t == default) return; if (t <= now) { t = default; _dirty = true; } else d = Math.Min(d, (t - now).TotalSeconds); } Look(ref _volUntil); Look(ref _popUntil); return d;
     }
     public string? Popped => _popUntil > DateTime.UtcNow ? _pop!.Text : _volUntil > DateTime.UtcNow ? $"{_level} {Math.Round(_vol.Target * 100)}{(_levelOff ? " off" : "")}" : null;
 
@@ -137,13 +137,13 @@ sealed partial class View(Hub hub, Settings set, IActions act)
             var body = CardSize(f);
             float extra = others.Count == 0 || f.Kind == Kind.Request ? 0 : others.Count * RowH + 9;
             if (f.Kind == Kind.Request) others.Clear();
-            float strip = Stripped(f.Kind) && body.Y + extra + StripH <= CanvasH - 40 ? StripH : 0; size = new(body.X, MathF.Min(body.Y + extra + strip, CanvasH - 40));
+            bool level = vol && f.Kind != Kind.Request; float strip = level || Stripped(f.Kind) && body.Y + extra + StripH <= CanvasH - 40 ? StripH : 0; size = new(body.X, MathF.Min(body.Y + extra + strip, CanvasH - 40));
             key = "card:" + f.Key; radius = 32;
             CardHeroes(f, size);
             for (int i = 0; i < others.Count; i++) RowHero(others[i], size, body.Y + 5 + i * RowH);
             draw = r =>
             {
-                Card(f, new Rect(r.X, r.Y, r.Width, body.Y)); if (strip > 0) Strip(new Rect(r.X, r.Y + body.Y + extra, r.Width, StripH));
+                Card(f, new Rect(r.X, r.Y, r.Width, body.Y)); if (strip > 0) { var at = new Rect(r.X, r.Y + MathF.Min(body.Y + extra, size.Y - StripH), r.Width, StripH); if (level) LevelStrip(at); else Strip(at); }
                 if (others.Count == 0) return;
                 _ui.Line(new(r.X + 20, r.Y + body.Y), new(r.X + r.Width - 20, r.Y + body.Y), Ui.A(Ui.White, 0.09f), 1);
                 for (int i = 0; i < others.Count; i++) Row(others[i], new Rect(r.X + 8, r.Y + body.Y + 5 + i * RowH, r.Width - 16, RowH));
@@ -151,7 +151,7 @@ sealed partial class View(Hub hub, Settings set, IActions act)
         }
         else if (vol)
         {
-            key = "volume"; size = new(210, PillH); radius = PillH / 2; draw = LevelPill;
+            key = "volume"; size = new(232, PillH); radius = PillH / 2; draw = LevelPill;
         }
         else if (_popUntil > DateTime.UtcNow && _pop is { } pop)
         {

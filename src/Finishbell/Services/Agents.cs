@@ -56,11 +56,12 @@ sealed partial class Agents(Hub hub, Settings set, Func<bool> hidden)
         switch (name)
         {
             case "UserPromptSubmit":
-                s.Title = Hub.Clip(FirstLine(Hub.Str(ev, "prompt")), 120) ?? s.Title; s.State = AgentState.Working; s.Doing = ""; s.Last = ""; s.Seen = true; s.TurnStarted = DateTime.UtcNow; break;
+                s.Title = Hub.Clip(FirstLine(Hub.Str(ev, "prompt")), 120) ?? s.Title; s.State = AgentState.Working; s.Doing = ""; s.Last = ""; s.Seen = true; s.Behind = false; s.TurnStarted = DateTime.UtcNow; break;
             case "Thinking":
                 if (s.State != AgentState.Working) { s.TurnStarted = DateTime.UtcNow; s.Last = ""; s.Seen = true; } s.State = AgentState.Working; s.Doing = "Thinking"; s.Title = Hub.Clip(FirstLine(Hub.Str(ev, "prompt")), 120) ?? s.Title; break;
             case "Said": s.Last = Hub.Clip(FirstLine(Hub.Str(ev, "last_assistant_message")), 160) ?? s.Last; break;
             case "PreToolUse":
+                if (sub && s.State == AgentState.Idle) s.Behind = true; // a helper that goes on after its conversation was stopped
                 if (s.State != AgentState.Working) { if (s.State != AgentState.Waiting) s.TurnStarted = DateTime.UtcNow; s.State = AgentState.Working; }
                 s.Doing = Doing(tool, input); s.Seen = true; if (tool == "AskUserQuestion") { s.State = AgentState.Waiting; if (!Dialects.Answers(agent)) Needs?.Invoke(s); } break;
             case "PostToolUse" or "PostToolUseFailure":
@@ -72,7 +73,7 @@ sealed partial class Agents(Hub hub, Settings set, Func<bool> hidden)
                 break;
             case "Stop":
                 Drop(id, null); s.Last = Hub.Clip(FirstLine(Hub.Str(ev, "last_assistant_message")), 160) ?? s.Last; bool told = s.State == AgentState.Done; // two connections can report the same end
-                if (ev["background_tasks"] is JsonArray { Count: > 0 } bg) { s.State = AgentState.Working; s.Doing = "Waiting for " + (Hub.Clip(Hub.Str(bg[0], "description"), 60) ?? "a background task"); break; }
+                if (ev["background_tasks"] is JsonArray { Count: > 0 } bg) { s.State = AgentState.Working; s.Behind = true; s.Doing = "Waiting for " + (Hub.Clip(Hub.Str(bg[0], "description"), 60) ?? "a background task"); break; }
                 s.State = AgentState.Done; s.Doing = ""; s.Seen = InFront(s);
                 if (!s.Seen && !told) hub.Say("agents", $"{s.Project} is ready", Phase.Done);
                 break;
@@ -213,6 +214,38 @@ sealed partial class Agents(Hub hub, Settings set, Func<bool> hidden)
         }
         catch (Exception e) { Log.Write("codex limits: " + e.Message); }
     }
+
+    /// <summary>
+    /// Claude Code runs no hook when somebody presses Stop or Esc, so a conversation that was called off would look busy until it is used again.
+    /// It does keep a small file for every conversation that is open, which says "idle" a moment later. Once a second.
+    /// </summary>
+    public void ClaudeStops()
+    {
+        var l = hub.Sessions.Values.Where(s => s.Agent == "claude" && !s.Behind && s.State is AgentState.Working or AgentState.Waiting && DateTime.UtcNow - s.TurnStarted > TimeSpan.FromSeconds(1.5)).Select(s => (s, s.TurnStarted)).ToList(); // at the very beginning the file may still be about the time before
+        if (l.Count == 0 || _reading) return; _reading = true;
+        _ = Task.Run(() =>
+        {
+            var idle = new HashSet<string>();
+            try
+            {
+                var dir = new DirectoryInfo(Path.Combine(Connect.ClaudeHome, "sessions"));
+                if (dir.Exists) foreach (var f in dir.EnumerateFiles("*.json"))
+                    try { using var r = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); if (JsonNode.Parse(r) is { } o && Hub.Str(o, "status") == "idle" && Hub.Str(o, "sessionId") is { } id) idle.Add(id); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { } // being written right now
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("claude sessions: " + e.Message); }
+            hub.Post(() =>
+            {
+                _reading = false;
+                foreach (var (s, began) in l)
+                {
+                    if (!idle.Contains(s.Id) || s.Behind || s.TurnStarted != began || s.State is not (AgentState.Working or AgentState.Waiting)) continue;
+                    Drop(s.Id, null); s.State = AgentState.Idle; s.Doing = ""; hub.Touch();
+                }
+            });
+        });
+    }
+    bool _reading;
 
     /// <summary>
     /// Codex runs no hook when it stops at its usage limit; only its own log says so. The end of a turn carries the error there, and

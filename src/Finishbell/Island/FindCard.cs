@@ -17,7 +17,7 @@ sealed partial class View
     /// <summary>Where the text is typed, on the canvas. It stays put while the card below it grows and shrinks.</summary>
     public Rect Field => new(Goal.X + 52, Goal.Y + 8, FindW - 52 - 20, FieldH - 10);
 
-    static bool Head(Find f, int i) => f.Rows[i].Sort == Sort.Inside && (i == 0 || f.Rows[i - 1].Sort != Sort.Inside);
+    static bool Head(Find f, int i) => f.Rows[i].Sort == Sort.Inside && (i == 0 || f.Rows[i - 1].Sort != Sort.Inside) || f.Rows[i].Near && (i == 0 || !f.Rows[i - 1].Near);
     /// <summary>Which rows fit, so that the selected one is among them.</summary>
     (int From, int To, float H) Visible(Find f)
     {
@@ -25,7 +25,7 @@ sealed partial class View
         f.Top = Math.Clamp(f.Top, 0, Math.Max(0, f.Rows.Count - MaxFound)); if (f.At < f.Top) f.Top = f.At; if (f.At >= f.Top + MaxFound) f.Top = f.At - MaxFound + 1;
         int to = Math.Min(f.Rows.Count, f.Top + MaxFound); float h = 0; for (int i = f.Top; i < to; i++) h += FoundH + (Head(f, i) ? 24 : 0); return (f.Top, to, h);
     }
-    Vector2 FindSize(Find f) => new(FindW, FieldH + KindH + (Low ? MaxFound * FoundH + 24 : f.Rows.Count == 0 ? f.Text.Trim().Length > 0 || f.Grid ? 54 : 0 : Visible(f).H) + 4 + FootH);
+    Vector2 FindSize(Find f) => new(FindW, FieldH + KindH + (Low ? MaxFound * FoundH + 48 : f.Rows.Count == 0 ? f.Text.Trim().Length > 0 || f.Grid ? 54 : 0 : Visible(f).H) + 4 + FootH);
 
     /// <summary>The wheel moves the list, not the selection, unless that would leave the screen.</summary>
     public bool FindScroll(float d)
@@ -50,7 +50,7 @@ sealed partial class View
         y += KindH; var (from, to, _) = Visible(f);
         if (f.Rows.Count == 0) { if (f.Text.Trim().Length > 0 || f.Grid) _ui.Text(f.Note.Length > 0 ? "Nothing yet" : "Nothing found", new Rect(x, y, FindW - 32, 54), BodyFont, Ui.Dim, Align.Center); }
         else if (f.Grid) for (int i = from; i < to; i++) Tile(f, i, new Rect(x + (i - from) % Across * ((FindW - 32 + 6) / Across), y + (i - from) / Across * TileH, (FindW - 32 + 6) / Across - 6, TileH - 6));
-        else for (int i = from; i < to; i++) { if (Head(f, i)) { _ui.Text("Inside documents", new Rect(x + 6, y, 300, 24), SmallFont, Ui.Dim); y += 24; } FoundRow(f, i, new Rect(r.X + 8, y, FindW - 16, FoundH)); y += FoundH; }
+        else for (int i = from; i < to; i++) { if (Head(f, i)) { _ui.Text(f.Rows[i].Near ? "Similar names" : "Inside documents", new Rect(x + 6, y, 300, 24), SmallFont, Ui.Dim); y += 24; } FoundRow(f, i, new Rect(r.X + 8, y, FindW - 16, FoundH)); y += FoundH; }
         if (!f.Grid && f.Rows.Count > MaxFound) { float all = to - from, len = MathF.Max(24, (to - from) * FoundH * all / f.Rows.Count), top = r.Y + FieldH + KindH, span = MaxFound * FoundH - len; _ui.Round(new Rect(r.X + FindW - 6, top + span * f.Top / Math.Max(1, f.Rows.Count - MaxFound), 2.5f, len), 1.25f, Ui.A(Ui.White, 0.22f)); }
 
         var foot = new Rect(x + 6, r.Y + FindSize(f).Y - FootH - 2, FindW - 44, FootH); string left = f.Note.Length > 0 ? f.Note : f.Grid && f.Now is { } g ? $"{g.Title}  ·  {g.Detail}" : "";

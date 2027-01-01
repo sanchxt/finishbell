@@ -14,7 +14,8 @@ enum Sort { App, Window, File, Folder, Sum, Page, Do, Web, Inside }
 /// <param name="What">What is opened: a file, an app, an address.</param>
 sealed record Found(string Id, Sort Sort, string Title, string Detail, string What, string Glyph = "", Action? Go = null)
 {
-    public int Score; public string Side = ""; public nint Window; public bool IsFile => Sort is Sort.File or Sort.Folder or Sort.Inside;
+    public int Score; public string Side = ""; public nint Window; /// <summary>Its name is only close to what was typed.</summary>
+    public bool Near; public bool IsFile => Sort is Sort.File or Sort.Folder or Sort.Inside;
 }
 /// <summary>Something this app or the PC can do at once.</summary>
 sealed record Deed(string Id, string Title, string Words, string Glyph, string Detail, Action Do);
@@ -62,6 +63,12 @@ sealed partial class Find(Hub hub, Settings set, FileList names, Func<List<Deed>
                 var l = Gather(text, only, list, stop); if (stop.IsCancellationRequested) return; Put(l, same);
                 // Only now the disk is asked, which may have to wake up: what is gone is left out.
                 var real = Check(l, stop); if (stop.IsCancellationRequested) return; Put(real, true);
+                // No file is called like that, so those come that are called nearly like that.
+                if (set.SearchFiles && only != Only.Apps && InFolder(text) == null && !l.Any(x => x.IsFile || x.Sort == Sort.Sum))
+                {
+                    var near = Check([.. names.Near(text, only, 12, stop).Select(h => FileRow(h.Path, h.Dir) with { Near = true })], stop); if (stop.IsCancellationRequested) return;
+                    if (near.Count > 0) { int w0 = real.FindIndex(x => x.Sort == Sort.Web); if (w0 < 0) w0 = real.Count; Put(real = [.. real[..w0], .. near, .. real[w0..]], true); }
+                }
                 if (!set.SearchInside || only is not (Only.All or Only.Files) || text.Trim().Length < 3 || InFolder(text) != null || l.Any(x => x.Sort == Sort.Sum)) return; await Task.Delay(220, stop); var more = await Inside(text, real, stop);
                 if (more.Count == 0 || stop.IsCancellationRequested) return; int at = real.FindIndex(x => x.Sort == Sort.Web); if (at < 0) at = real.Count; Put([.. real[..at], .. more, .. real[at..]], true);
             }
@@ -79,16 +86,16 @@ sealed partial class Find(Hub hub, Settings set, FileList names, Func<List<Deed>
         int Known(string id) { if (!set.SearchLearn || !picks.TryGetValue(id, out var p)) return 0; bool typed = p.Typed.Any(t => t.StartsWith(q, StringComparison.OrdinalIgnoreCase) || q.StartsWith(t, StringComparison.OrdinalIgnoreCase)); return (typed ? 480 : 90) + Math.Min(p.Count, 10) * 12; }
         void Add(Found f, int score) { f.Score = score + Known(f.Id); l.Add(f); }
         void Apps_(bool slips) { foreach (var a in _apps) if (Fit(q, a.Name, "", slips) is > 0 and var s) Add(AppRow(a), s + 520 - (a.Name.StartsWith("Uninstall", StringComparison.OrdinalIgnoreCase) && !q.StartsWith("un", StringComparison.OrdinalIgnoreCase) ? 500 : 0)); }
+        void Windows_(bool slips) { foreach (var (h, title, app) in _windows) if (Fit(q, title, app, slips) is > 0 and var s) Add(new("window:" + app + title, Sort.Window, title, app, "", "\uE737", () => Win.Focus(h)) { Window = h, Side = "Open window" }, s + 300); }
+        void Deeds_(bool slips) { foreach (var d in list) if (Fit(q, d.Title, d.Words, slips) is > 0 and var s) Add(new("do:" + d.Id, Sort.Do, d.Title, d.Detail, "", d.Glyph, d.Do), s + 330); }
         void Pages_(bool slips) { foreach (var p in Pages.All) if (Fit(q, p.Title, p.Words + " settings", slips) is > 0 and var s) Add(new("page:" + p.Link, Sort.Page, p.Title, "Windows settings", "ms-settings:" + p.Link, "\uE713") { Side = "Setting" }, s + 270); }
-        if (all || only == Only.Apps) Apps_(false);
-        if (all || only == Only.Apps) foreach (var (h, title, app) in _windows) if (Fit(q, title, app) is > 0 and var s) Add(new("window:" + app + title, Sort.Window, title, app, "", "\uE737", () => Win.Focus(h)) { Window = h, Side = "Open window" }, s + 300);
+        if (all || only == Only.Apps) { Apps_(false); Windows_(false); }
         if (all && set.SearchDo)
         {
-            foreach (var d in list) if (Fit(q, d.Title, d.Words) is > 0 and var s) Add(new("do:" + d.Id, Sort.Do, d.Title, d.Detail, "", d.Glyph, d.Do), s + 330);
-            Pages_(false);
+            Deeds_(false); Pages_(false);
             if (Timer(q) is { } t) Add(new("do:timer", Sort.Do, $"Start a timer for {Fmt(t.Length)}", t.Title.Length > 0 ? t.Title : "It rings on the island", "", "\uE916", () => hub.StartTimer(t.Length, t.Title.Length > 0 ? t.Title : "Timer")), 2400);
         }
-        if (l.Count == 0 && (all || only == Only.Apps)) { Apps_(true); if (all && set.SearchDo) Pages_(true); } // nothing is called like that, so it may be a slip of the finger
+        if (l.Count == 0 && (all || only == Only.Apps)) { Apps_(true); Windows_(true); if (all && set.SearchDo) { Deeds_(true); Pages_(true); } } // nothing is called like that, so it may be a slip of the finger
         if (all && set.SearchSums && Sums.Solve(q) is { } sum) Add(new("sum", Sort.Sum, sum.Answer, sum.Ask + "  =", sum.Answer, "\uE8EF") { Side = "Enter copies it" }, 3000);
         if (set.SearchFiles && only != Only.Apps)
         {
@@ -176,7 +183,7 @@ sealed partial class Find(Hub hub, Settings set, FileList names, Func<List<Deed>
         if (k.Length is > 1 and < 7 && !k.Contains(' ') && first.StartsWith(k)) return 600;
         foreach (var w in k.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            int s = parts.Any(p => p == w) ? 660 : parts.Any(p => p.StartsWith(w)) ? 620 : w.Length is > 1 and < 5 && first.Contains(w) ? 430 : w.Length > 2 && n.Contains(w) ? 300 : more.Any(p => p == w) ? 420 : w.Length > 2 && more.Any(p => p.StartsWith(w)) ? 340 : slips && w.Length > 3 && parts.Any(p => Close(w, p)) ? 260 : 0;
+            int s = parts.Any(p => p == w) ? 660 : parts.Any(p => p.StartsWith(w)) ? 620 : w.Length is > 1 and < 5 && first.Contains(w) ? 430 : w.Length > 2 && n.Contains(w) ? 300 : more.Any(p => p == w) ? 420 : w.Length > 2 && more.Any(p => p.StartsWith(w)) ? 340 : slips && w.Length > 3 && parts.Any(p => Slips<char>(w, p) >= 0) ? 260 : slips && w.Length > 4 && more.Any(p => Slips<char>(w, p) >= 0) ? 200 : 0;
             if (s == 0) return 0; sum += s; count++;
         }
         return sum / count - Math.Min(n.Length, 60) / 2;
@@ -186,11 +193,12 @@ sealed partial class Find(Hub hub, Settings set, FileList names, Func<List<Deed>
         bool easy = true; foreach (char c in s) if (c > 127) { easy = false; break; } if (easy) return s.ToLowerInvariant(); var b = new StringBuilder(); foreach (char c in s.Normalize(NormalizationForm.FormD)) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(char.ToLowerInvariant(c)); return b.ToString();
     }
     /// <summary>One slip of the finger in a short word, two in a long one: a letter wrong, missing, too many, or two swapped. The name may go on after it.</summary>
-    static bool Close(string w, string name)
+    /// <returns>How many slips, or -1 for too many.</returns>
+    public static int Slips<T>(ReadOnlySpan<T> w, ReadOnlySpan<T> name) where T : unmanaged, IEquatable<T>
     {
-        if (w[0] != name[0]) return false; int allowed = w.Length >= 8 ? 2 : 1, n = Math.Min(name.Length, w.Length + allowed); Span<int> a = stackalloc int[n + 1], b = stackalloc int[n + 1], c = stackalloc int[n + 1]; for (int j = 0; j <= n; j++) b[j] = j;
-        for (int i = 1; i <= w.Length; i++) { c[0] = i; for (int j = 1; j <= n; j++) { int x = w[i - 1] == name[j - 1] ? 0 : 1; c[j] = Math.Min(Math.Min(b[j] + 1, c[j - 1] + 1), b[j - 1] + x); if (i > 1 && j > 1 && w[i - 1] == name[j - 2] && w[i - 2] == name[j - 1]) c[j] = Math.Min(c[j], a[j - 2] + 1); } var t = a; a = b; b = c; c = t; }
-        int best = 99; for (int j = 0; j <= n; j++) best = Math.Min(best, b[j]); return best <= allowed;
+        if (name.Length == 0 || !w[0].Equals(name[0])) return -1; int allowed = w.Length >= 8 ? 2 : 1, n = Math.Min(name.Length, w.Length + allowed); Span<int> a = stackalloc int[n + 1], b = stackalloc int[n + 1], c = stackalloc int[n + 1]; for (int j = 0; j <= n; j++) b[j] = j;
+        for (int i = 1; i <= w.Length; i++) { c[0] = i; for (int j = 1; j <= n; j++) { int x = w[i - 1].Equals(name[j - 1]) ? 0 : 1; c[j] = Math.Min(Math.Min(b[j] + 1, c[j - 1] + 1), b[j - 1] + x); if (i > 1 && j > 1 && w[i - 1].Equals(name[j - 2]) && w[i - 2].Equals(name[j - 1])) c[j] = Math.Min(c[j], a[j - 2] + 1); } var t = a; a = b; b = c; c = t; }
+        int best = 99; for (int j = 0; j <= n; j++) best = Math.Min(best, b[j]); return best <= allowed ? best : -1;
     }
 
     /// <summary>timer 10, timer 10 tea, 5 min, 1h 30m, remind me in 20 minutes to call.</summary>

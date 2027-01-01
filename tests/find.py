@@ -30,6 +30,10 @@ find(kind="All")
 call("POST", "/v1/close"); put("Work/Brand new thing.txt"); put("Fresh folder/inside it.txt"); os.remove(os.path.join(ROOT, "Work", "gone.txt")); os.rename(os.path.join(ROOT, "Work", "deep"), os.path.join(ROOT, "Moved away")); os.rename(os.path.join(ROOT, "Photos", "Hill.png"), os.path.join(ROOT, "Photos", "Mountain.png"))
 ok("new files", "Brand new thing.txt" in names(ask("brand new", want=lambda r: names(r)))); ok("new folders and what is in them", "inside it.txt" in names(ask("inside it", want=lambda r: names(r)))); ok("deleted ones are gone", not names(ask("gone", s=1))); r = ask("treasure", want=lambda r: names(r)); ok("moved folders", any(x["what"].endswith(r"Moved away\er\still\treasure map.txt") for x in r), r); ok("new names", names(ask("mountain", want=lambda r: names(r))) == ["Mountain.png"] and not names(ask("hill", s=1)))
 call("POST", "/v1/close"); time.sleep(5); ok("let go after a while", find()["count"] == 0, find()["count"]); ok("and back from the disk", "Brand new thing.txt" in names(ask("brand new", want=lambda r: names(r))))
+# Nearly the right name
+near = lambda t: [x["title"] for x in ask(t, want=lambda r: names(r), s=3) if x["sort"] in ("File", "Folder")]
+for q, n in {"invocie": "Invoice March.pdf", "invoice mrach": "Invoice March.pdf", "invoise": "Invoice March.pdf", "tresure map": "treasure map.txt"}.items(): r = near(q); ok(f"{q} finds {n}", n in r, r)
+r = near("invocie"); ok("not what tools keep for themselves", "invoice.js" not in r and "invoice.dll" not in r, r); ok("the right name needs no guessing", "reinvoiced.txt" in near("invoice")); ok("nothing like it: nothing", not near("qwertzuiop")); ok("four letters are not guessed", not near("sxea"))
 # Sums, timers, settings, addresses
 def first(t, sort):
     r = ask(t, want=lambda r: r and any(x["sort"] == sort for x in r), s=1.2); x = next((x for x in r if x["sort"] == sort), None); return x["title"] if x else None

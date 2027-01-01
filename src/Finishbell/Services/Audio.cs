@@ -72,6 +72,12 @@ sealed partial class Audio
         catch { _vol = null; return 0; }
     }
 
+    public float To(float to)
+    {
+        try { Open(); if (_vol == null) return 0; to = Math.Clamp(MathF.Round(to * 100) / 100, 0, 1); _vol.SetMasterVolumeLevelScalar(to, Us); _vol.GetMute(out int mute); if (mute != 0 && to > 0) _vol.SetMute(0, Us); return to; }
+        catch { _vol = null; return 0; }
+    }
+
     /// <summary>The other way round of what it is now. Returns the volume, and whether it is silent.</summary>
     public (float Volume, bool Off) Mute()
     {

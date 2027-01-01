@@ -14,7 +14,7 @@ namespace Finishbell.Services;
 /// key that belongs to the one built into this program, so whoever can change the page still cannot change what gets installed.
 /// Everything but the network and disk work happens on the UI thread.
 /// </summary>
-sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
+sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet, Action<string> open)
 {
     sealed record Release(string Version, long Size, string Hash, string Notes);
     enum Step { Idle, Checking, Downloading, Waiting, Installing }
@@ -54,7 +54,19 @@ sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
     async Task Look(bool say)
     {
         await Check(); // back on the UI thread only through Post
-        hub.Post(() => { if (say) hub.Say("update", _problem.Length > 0 ? _problem : _new != null ? $"{Finishbell.App.Name} {Newer} is available" : "You have the newest version", _problem.Length > 0 ? Phase.Failed : _new != null ? Phase.Running : Phase.Done); });
+        hub.Post(() =>
+        {
+            if (!say) return; if (_problem.Length == 0 && _new != null) { Offer(false); open("note:update"); return; }
+            hub.Say("update", _problem.Length > 0 ? _problem : "You have the newest version", _problem.Length > 0 ? Phase.Failed : Phase.Done);
+        });
+    }
+
+    /// <summary>Says that there is a newer version, with the button that installs it. It stays below everything else until one of the two is chosen.</summary>
+    void Offer(bool aloud)
+    {
+        if (set.UpdateTold != Newer) { set.UpdateTold = Newer; set.Save(); }
+        string news = _new!.Notes.Split('\n').Select(l => l.Trim(' ', '-', '*', '#', '\r')).FirstOrDefault(l => l.Length > 0) ?? "";
+        hub.Tell(new Notice { Key = "update", Title = $"{Finishbell.App.Name} {Newer} is available", Icon = "\uE896", Priority = 5, Dismiss = "Later", Rows = { new("get", $"You have {Mine}", news, "Update", () => { _ = Get(true); }) } }, aloud);
     }
 
     /// <summary>Asks the page. Safe from any thread. Afterwards Status says what came of it.</summary>
@@ -62,7 +74,7 @@ sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
     {
         if (!await Ui(() => { if (_step != Step.Idle) return false; _step = Step.Checking; _problem = ""; return true; })) return;
         var (r, bad) = await Ask();
-        await Ui(() => { _step = Step.Idle; _problem = bad ?? ""; if (bad == null) _new = r; _next = DateTime.UtcNow + (bad == null ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1)); return 0; });
+        await Ui(() => { _step = Step.Idle; _problem = bad ?? ""; if (bad == null) { _new = r; if (r == null) hub.Untell("update"); } _next = DateTime.UtcNow + (bad == null ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1)); return 0; });
     }
 
     /// <returns>The newer version, or null when there is none; and what went wrong, if something did.</returns>
@@ -105,7 +117,7 @@ sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
         {
             if (_step != Step.Idle || _problem.Length > 0 || _new == null) { if (byHand && _problem.Length > 0) hub.Say("update", _problem, Phase.Failed); return null; }
             if (!System.IO.File.Exists(Path.Combine(App, "installed.txt"))) { Fail("This copy was not put here by the installer, so it cannot update itself", byHand); return null; }
-            _step = Step.Downloading; _got = 0; _byHand = byHand; return _new;
+            hub.Untell("update"); _step = Step.Downloading; _got = 0; _byHand = byHand; return _new;
         });
         if (r == null) return;
         string? bad = null;
@@ -197,7 +209,7 @@ sealed class Updates(Settings set, Hub hub, Func<bool, bool> quiet)
             if (_new == null || _step != Step.Idle) return;
             // By itself it tries each version once. If that one fails, it is left to you.
             if (set.UpdateAuto && set.UpdateTried != Newer && System.IO.File.Exists(Path.Combine(App, "installed.txt"))) { _ = Get(false); return; }
-            if (set.UpdateTold == Newer) return; set.UpdateTold = Newer; set.Save(); hub.Say("update", $"{Finishbell.App.Name} {Newer} is available", Phase.Running);
+            if (set.UpdateTold != Newer) Offer(true);
         });
     }
 

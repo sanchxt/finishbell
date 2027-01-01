@@ -326,6 +326,33 @@ sealed class FileList(Settings set, Func<bool> busy)
         if (stop.IsCancellationRequested) return []; var best = heaps.SelectMany(h => h.UnorderedItems).OrderByDescending(x => x.Priority).Take(top).ToList(); var r = new List<Hit>(best.Count);
         lock (s) foreach (var (i, score) in best) { string n = s.Real(at[i]), d = s.PathOf(dir[i]); r.Add(new(Path.Combine(d, n), n, (kind[i] & 1) != 0, score, day[i])); } return r;
     }
+    /// <summary>For when nothing has that name: every word has to begin a word of the name, with a slip of the finger in it. Only names are compared, not the folders above.</summary>
+    public List<Hit> Near(string text, Only only, int top, CancellationToken stop)
+    {
+        Store? s = _s; if (s == null) return []; var words = text.ToLowerInvariant().Split([' ', '\\', '/', '"', '.', '-', '_'], StringSplitOptions.RemoveEmptyEntries).Distinct().Take(6).Select(Encoding.UTF8.GetBytes).OrderByDescending(w => w.Length).ToArray();
+        if (words.Length == 0 || words[0].Length is < 5 or > 40) return []; // with four letters nearly everything is close
+        int count; byte[] t, kind; int[] at, dir; ushort[] day; lock (s) { count = s.Count; t = s.Text; kind = s.Kind; at = s.At; dir = s.Dir; day = s.Day; } if (count == 0) return []; int today = (int)((DateTime.UtcNow.ToFileTimeUtc() - Zero) / TimeSpan.TicksPerDay);
+        // The slips of one word in a name, the best place counts. Short words have to be right.
+        static int Least(ReadOnlySpan<byte> w, ReadOnlySpan<byte> name)
+        {
+            int best = -1; for (int i = 0; i < name.Length; i++) { int k = name[i..].IndexOf(w[0]); if (k < 0) break; i += k; if (i > 0 && Letter(name[i - 1])) continue; int n = w.Length < 4 ? name[i..].StartsWith(w) ? 0 : -1 : Services.Find.Slips(w, name[i..]); if (n >= 0 && (best < 0 || n < best)) best = n; if (best == 0) break; }
+            return best;
+        }
+        int parts = count < 20000 ? 1 : Math.Clamp(Environment.ProcessorCount / 2, 1, 4); var heaps = new PriorityQueue<int, int>[parts];
+        Parallel.For(0, parts, new ParallelOptions { MaxDegreeOfParallelism = parts }, p =>
+        {
+            var heap = heaps[p] = new(); int from = (int)((long)count * p / parts), to = (int)((long)count * (p + 1) / parts);
+            for (int i = from; i < to; i++)
+            {
+                if ((i & 4095) == 0 && stop.IsCancellationRequested) return; int c = s.Class[dir[i]] & 3; if (c == 2 || (kind[i] & 2) != 0) continue; // what tools keep for themselves would only be in the way here
+                var name = t.AsSpan(at[i], at[i + 1] - at[i] - 1); int sum = Least(words[0], name); if (sum < 0) continue; for (int o = 1; o < words.Length && sum >= 0; o++) { int n = Least(words[o], name); sum = n < 0 ? -1 : sum + n; } if (sum < 0 || !Fits(only, kind[i], name)) continue;
+                int age = today - day[i], score = 400 - sum * 120 - (c == 1 ? 260 : 0) + (age < 14 ? 85 : age < 60 ? 55 : age < 365 ? 25 : 0) - Math.Min(name.Length, 90) + ((kind[i] & 1) != 0 ? 45 : 0);
+                if (heap.Count >= top && heap.TryPeek(out _, out int least) && score <= least || !s.Current(i) || !s.Alive(dir[i])) continue; heap.Enqueue(i, score); if (heap.Count > top) heap.Dequeue();
+            }
+        });
+        if (stop.IsCancellationRequested) return []; var best = heaps.SelectMany(h => h.UnorderedItems).OrderByDescending(x => x.Priority).Take(top).ToList(); var r = new List<Hit>(best.Count);
+        lock (s) foreach (var (i, score) in best) { string n = s.Real(at[i]), d = s.PathOf(dir[i]); r.Add(new(Path.Combine(d, n), n, (kind[i] & 1) != 0, score, day[i])); } return r;
+    }
     /// <summary>A whole name is worth more than its beginning, that more than the beginning of a word inside it, and that more than somewhere in the middle.</summary>
     static int Worth(ReadOnlySpan<byte> name, int hit, ReadOnlySpan<byte> word, byte[] caps, int at)
     {

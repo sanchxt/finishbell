@@ -76,12 +76,12 @@ Apple Music tells Windows that its position can't be changed. Finishbell therefo
 
 ## Search
 
-Press Ctrl+Shift+Space, click the magnifier on the open island, or right-click the tray icon. Settings > Search changes the keys and switches off any part of it.
+Press Ctrl+Shift+Space, click the magnifier on the open island, or choose **Search** after right-clicking the island or the tray icon. Settings > Search changes the keys and switches off any part of it.
 
 | | |
 | --- | --- |
 | Apps and open windows | Also by their first letters, or with a letter wrong |
-| Files and folders | On all drives inside or fixed to this PC, by name. Words in any order, and a word may be from the folder. Yours come first, those of Windows, programs and tools last |
+| Files and folders | On all drives inside or fixed to this PC, by name. Words in any order, and a word may be from the folder. If nothing has that name, names with a letter wrong or swapped are shown. Yours come first, those of Windows, programs and tools last |
 | Pictures | As pictures, the newest first |
 | Words inside documents | From the index Windows keeps, so only where Windows looks |
 | Sums and units | `18% of 2400`, `5 miles in km`. Enter copies the answer |
@@ -111,7 +111,7 @@ What the island shows when you open it and nothing is running. Each has its own 
 | Weather | Now, and today's high and low, for a town you choose. While something runs it is a thin line below it, with the time. Off until you switch it on. From [Open-Meteo](https://open-meteo.com) |
 | Next event | From Google, Outlook, iCloud or any calendar with a private iCal link, up to eight of them. No sign-in. A Join button for Meet, Teams, Zoom and others. Off until you switch it on |
 
-The same can lie on your desktop as a small card: switch on **Desktop widget** in the tray menu or in Settings > Open card. Drag it where you like, on any screen. It shows the weather, the time and date, and your next events, each with its own switch. It stays behind your windows unless you keep it above them.
+The same can lie on your desktop as a small card: switch on **Desktop widget** under View in the tray menu or in Settings > Open card. Drag it where you like, on any screen. It shows the weather, the time and date, and your next events, each with its own switch. It stays behind your windows unless you keep it above them.
 
 ## Small pop-ups
 
@@ -119,7 +119,7 @@ Each has its own switch in Settings > Pop-ups, where you also choose how long th
 
 | | When |
 | --- | --- |
-| Volume | It changes, however you change it. The pop-up from Windows can be hidden for the volume keys |
+| Volume | It changes, however you change it. While the island is open, it is a line at its bottom that you can drag. The pop-up from Windows can be hidden for the volume keys |
 | Brightness | It changes on a laptop screen. Windows does not say when an external monitor changes |
 | Microphone | It is muted or unmuted in Windows. Not by a button inside a meeting app |
 | Charger and battery | Plugged in, unplugged, running low |
@@ -155,7 +155,7 @@ Both have to be on the same network, and what you send is not encrypted on the w
 | Scenes | Save, open and close a set of windows |
 | Timers | From the island or a terminal |
 | Your data | Settings, lists and the log can be kept on any drive or folder: Settings > About. What is there already is moved along |
-| Updates | From the tray menu, from Settings, or by itself once nothing is running. Signed, and undone if something goes wrong half way |
+| Updates | From the tray menu, from Settings, from the message that says there is one, or by itself once nothing is running. Signed, and undone if something goes wrong half way |
 
 ## Not tested yet
 

@@ -97,9 +97,21 @@ sealed partial class View
 
     void LevelPill(Rect r)
     {
-        float mid = r.Y + r.Height / 2, v = _vol; string mark = _level == "brightness" ? "\uE706" : _levelOff || v <= 0.001f ? "\uE74F" : v < 0.34f ? "\uE993" : v < 0.67f ? "\uE994" : "\uE995";
-        _ui.Icon(mark, new(r.X + 21, mid), 15, Ui.White); var bar = new Rect(r.X + 42, mid - 3, r.Width - 60, 6);
-        _ui.Round(bar, 3, Ui.A(Ui.White, 0.22f)); if (v > 0.001f) _ui.Round(new Rect(bar.X, bar.Y, MathF.Max(6, bar.Width * v), 6), 3, _levelOff ? Ui.A(Ui.White, 0.4f) : Ui.White);
+        float mid = r.Y + r.Height / 2; Level(new(r.X + 21, mid), r.X + 42, r.X + r.Width - 15);
+    }
+    /// <summary>The same in the open card, as a line at the bottom. There the volume can also be dragged.</summary>
+    void LevelStrip(Rect r)
+    {
+        float x = r.X + Pad, end = r.X + r.Width - Pad, mid = r.Y + 19; _ui.Round(new Rect(r.X + 20, r.Y, r.Width - 40, StripH), 0, new(0, 0, 0, 1)); _ui.Line(new(x, r.Y), new(end, r.Y), Ui.A(Ui.White, 0.09f), 1); var bar = Level(new(x + 12, mid), x + 34, end);
+        if (_level == "volume") _ui.Area("level", new Rect(bar.X, mid - 13, bar.Width, 26), () => { }, f => ShowLevel("volume", act.VolumeTo((float)f), false));
+    }
+    /// <summary>Its sign, the bar and the number. Returns where the bar is.</summary>
+    Rect Level(Vector2 icon, float from, float to)
+    {
+        float mid = icon.Y, v = Math.Clamp((float)_vol, 0, 1); string mark = _level == "brightness" ? "\uE706" : _levelOff || v <= 0.001f ? "\uE74F" : v < 0.34f ? "\uE993" : v < 0.67f ? "\uE994" : "\uE995";
+        string n = $"{MathF.Round((float)_vol.Target * 100)}%"; float w = _ui.Measure("100%", CompactFont).X + 2; _ui.Text(n, new Rect(to - w, mid - 10, w, 20), CompactFont, _levelOff ? Ui.Faint : Ui.White, Align.Right);
+        _ui.Icon(mark, icon, 15, Ui.White); var bar = new Rect(from, mid - 3, to - w - 12 - from, 6);
+        _ui.Round(bar, 3, Ui.A(Ui.White, 0.22f)); if (v > 0.001f) _ui.Round(new Rect(bar.X, bar.Y, MathF.Max(6, bar.Width * v), 6), 3, _levelOff ? Ui.A(Ui.White, 0.4f) : Ui.White); return bar;
     }
 
     static string PopSide(Pop p) => p.Battery is { } b ? $"{b.Percent}%" : "";
@@ -325,11 +337,6 @@ sealed partial class View
         Skip("prev", new(cx - 66, cy), -1, m.CanPrev, act.MediaPrev);
         PlayButton(new(cx, cy), m);
         Skip("next", new(cx + 66, cy), 1, m.CanNext, act.MediaNext);
-        if (_volUntil > DateTime.UtcNow)
-        {
-            var vc = new Vector2(right - 12, cy);
-            _ui.Ring(vc, 12, 2.4f, _vol, Ui.White); _ui.Icon("\uE995", vc, 10, Ui.White);
-        }
         if (m.Lyrics is { } words) LyricLines(m, words, r);
     }
 

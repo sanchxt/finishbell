@@ -64,7 +64,7 @@ sealed class Session
 {
     public required string Id, Agent; // see Names.Agent
     public string Cwd = "", Title = "", Doing = "", Last = "", Model = "", Host = "", Log = ""; // Host: the program whose window it lives in
-    public AgentState State; public bool Seen = true, Desktop;
+    public AgentState State; public bool Seen = true, Desktop, Behind; // Behind: its turn is over, but something it started goes on
     public uint Pid; public nint Window;
     public DateTime Started = DateTime.UtcNow, Updated = DateTime.UtcNow, TurnStarted = DateTime.UtcNow;
     public string Project => Cwd.Length == 0 ? AgentName : Path.GetFileName(Cwd.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : Cwd;

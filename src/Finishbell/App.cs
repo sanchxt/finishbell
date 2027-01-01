@@ -24,7 +24,7 @@ sealed class App : IActions
     {
         Host? h = null; _hub = new Hub(a => h!.Post(a)); _img = new Images(() => h?.Gpu); _names = new FileList(_set, () => _full); _find = new Find(_hub, _set, _names, Deeds); _icons = new Icons(_hub, () => h?.Gpu);
         _host = h = new Host(_hub, _set, _find, _ => this);
-        _lyrics = new Lyrics(_hub, _set); _media = new Media(_hub, _lyrics.Follow); _agents = new Agents(_hub, _set, () => _full); _api = new Api(Route); _away = new Away(_hub, _set); _week = new Week(_hub, _set); _phone = new Phone(_set); _watch = new Watch(_hub, _set); _github = new Github(_hub, _set); _updates = new Updates(_set, _hub, Quiet);
+        _lyrics = new Lyrics(_hub, _set); _media = new Media(_hub, _lyrics.Follow); _agents = new Agents(_hub, _set, () => _full); _api = new Api(Route); _away = new Away(_hub, _set); _week = new Week(_hub, _set); _phone = new Phone(_set); _watch = new Watch(_hub, _set); _github = new Github(_hub, _set); _updates = new Updates(_set, _hub, Quiet, f => _host.OpenCard(true, f));
         _awake = new Awake(_hub, _set, () => _set is { Phone: true, PhoneAnswer: true }); _care = new Care(_hub, _set, _awake); _pickup = new Pickup(_hub, _set, SceneOpen); _stuck = new Stuck(_hub, _set, j => { Win.Focus(j.Window); _host.Close(); }); _resume = new Resume(_hub, _set); _browsers = new Browsers(_hub); _live = new Live(_hub, _set, f => OnUi(f)); _shelf = new Shelf(_hub, _set, () => _host.Input); _send = new Send(_hub, _set, _shelf, () => _host.Input, f => _host.OpenCard(true, f)); _shelf.ToPhone = () => _send.Start([.. _shelf.Files]); _host.Dropped = Dropped; _pops = new Pops(_hub, _set, _audio, _awake, _host.View); _host.DragOut = _shelf.DragOut; _weather = new Weather(_hub, _set); _calendars = new Calendars(_hub, _set);
         void Tell(string plain, string named, bool urgent) { if (_away.Gone || _set.PhoneAlways) _phone.Notify(plain, named, urgent, false); }
         _care.Found += t => Tell(t.Title, $"{t.Title}. {t.Detail}", true); _stuck.Told += (a, b) => { Sound(Moment.Ask); Tell(a, b, true); }; _resume.Told += (a, b) => Tell(a, b, false); _pickup.Told += (a, b) => _phone.Notify(a, b, true, true);
@@ -79,7 +79,7 @@ sealed class App : IActions
 
     void Second()
     {
-        _hub.Tick(); _away.Tick(); _week.Tick(_away.Gone); PowerTick(); _awake.Tick(); _care.Tick(); _pickup.Tick(); _stuck.Tick(); _resume.Tick(); Reason(); if (++_tick % 30 == 0) _agents.DropStaleLimits(); if (_tick % 5 == 0) _agents.CodexStops();
+        _hub.Tick(); _away.Tick(); _week.Tick(_away.Gone); PowerTick(); _awake.Tick(); _care.Tick(); _pickup.Tick(); _stuck.Tick(); _resume.Tick(); Reason(); if (++_tick % 30 == 0) _agents.DropStaleLimits(); _agents.ClaudeStops(); if (_tick % 5 == 0) _agents.CodexStops();
         if (_set.Github && _tick % 5 == 0) foreach (var s in _hub.Sessions.Values) _github.Folder(s.Cwd);
         _updates.Tick(); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick(); _names.Tick(); if (_find.On) _found = DateTime.UtcNow; else if (_found != default && DateTime.UtcNow - _found > TimeSpan.FromSeconds(30)) { _found = default; _icons.Drop(); }
         if (_set.Display == "cursor" && !_host.View.Open) _host.Place();
@@ -167,7 +167,10 @@ sealed class App : IActions
         nint m = Win.CreatePopupMenu();
         if (_set.Search) Win.AppendMenuW(m, 0, 10, "Search" + (_searchTaken ? "" : "\t" + _set.SearchKeys)); Win.AppendMenuW(m, 0, 1, "Settings"); Win.AppendMenuW(m, 0x800, 0, null);
         nint t = Win.CreatePopupMenu(); foreach (int n in new[] { 1, 5, 10, 15, 25, 45, 60 }) Win.AppendMenuW(t, 0, 100 + n, n == 1 ? "1 minute" : $"{n} minutes");
-        Win.AppendMenuW(m, 0x10, t, "Start a timer"); Win.AppendMenuW(m, _set.Media ? 8u : 0, 3, "Show media");
+        Win.AppendMenuW(m, 0x10, t, "Start a timer");
+        nint sc = Win.CreatePopupMenu(); var names = Scenes.Names(); for (int i = 0; i < names.Count && i < 100; i++) Win.AppendMenuW(sc, 0, 200 + i, "Open " + names[i]);
+        if (names.Count > 0) Win.AppendMenuW(sc, 0x800, 0, null); Win.AppendMenuW(sc, 0, 4, "Save what is open now"); string? cur = Scenes.Current(); Win.AppendMenuW(sc, cur == null ? 1u : 0, 5, cur == null ? "Close scene" : "Close " + cur);
+        Win.AppendMenuW(m, 0x10, sc, "Scenes"); if (_set.Send) Win.AppendMenuW(m, 0, 6, "Send to or from your phone"); Win.AppendMenuW(m, 0, 7, "Can I leave?"); Win.AppendMenuW(m, 0x800, 0, null);
         if (!_set.Sounds) Win.AppendMenuW(m, 1, 0, "Notification sounds are off");
         else if (Muted) Win.AppendMenuW(m, 0, 50, "Unmute notification sounds" + (_set.Muted == DateTime.MaxValue ? "" : $"\tMuted until {_set.Muted!.Value.ToLocalTime():t}"));
         else
@@ -175,13 +178,10 @@ sealed class App : IActions
             nint mu = Win.CreatePopupMenu(); for (int i = 0; i < MuteMinutes.Length; i++) Win.AppendMenuW(mu, 0, 51 + i, MuteMinutes[i] switch { < 60 and var n => $"For {n} minutes", 60 => "For 1 hour", var n => $"For {n / 60} hours" });
             Win.AppendMenuW(mu, 0x800, 0, null); Win.AppendMenuW(mu, 0, 59, "Until I unmute"); Win.AppendMenuW(m, 0x10, mu, "Mute notification sounds");
         }
-        nint sc = Win.CreatePopupMenu(); var names = Scenes.Names(); for (int i = 0; i < names.Count && i < 100; i++) Win.AppendMenuW(sc, 0, 200 + i, "Open " + names[i]);
-        if (names.Count > 0) Win.AppendMenuW(sc, 0x800, 0, null); Win.AppendMenuW(sc, 0, 4, "Save what is open now"); string? cur = Scenes.Current(); Win.AppendMenuW(sc, cur == null ? 1u : 0, 5, cur == null ? "Close scene" : "Close " + cur);
-        Win.AppendMenuW(m, 0x10, sc, "Scenes");
         nint aw = Win.CreatePopupMenu(); var till = _awake.Until; Win.AppendMenuW(aw, _set.KeepAwake ? 8u : 0, 30, "While work is running"); Win.AppendMenuW(aw, 0x800, 0, null); foreach (int h in new[] { 1, 2, 4, 8 }) Win.AppendMenuW(aw, 0, 30 + h, h == 1 ? "For 1 hour" : $"For {h} hours"); Win.AppendMenuW(aw, till == DateTime.MaxValue ? 8u : 0, 39, "Until I switch it off"); if (till != null && till != DateTime.MaxValue) Win.AppendMenuW(aw, 8, 39 + 1, $"Until {till.Value.ToLocalTime():t}");
-        Win.AppendMenuW(m, 0x10, aw, "Stay awake"); Win.AppendMenuW(m, 0, 7, "Can I leave?"); if (_set.Send) Win.AppendMenuW(m, 0, 6, "Send to or from your phone");
-        nint mv = Win.CreatePopupMenu(); for (int i = 0; i < Spots.Length; i++) { if (i == 3) Win.AppendMenuW(mv, 0x800, 0, null); Win.AppendMenuW(mv, _set.Edge == Spots[i].Edge && Math.Abs(_set.Along - Spots[i].Along) < 0.01 ? 8u : 0, 20 + i, Spots[i].Name); }
-        Win.AppendMenuW(m, 0x10, mv, "Position"); Win.AppendMenuW(m, _set.Widget ? 8u : 0, 11, "Desktop widget");
+        Win.AppendMenuW(m, 0x10, aw, "Stay awake");
+        nint mv = Win.CreatePopupMenu(); Win.AppendMenuW(mv, _set.Media ? 8u : 0, 3, "Show media"); Win.AppendMenuW(mv, _set.Widget ? 8u : 0, 11, "Desktop widget"); Win.AppendMenuW(mv, 0x800, 0, null); for (int i = 0; i < Spots.Length; i++) { if (i == 3) Win.AppendMenuW(mv, 0x800, 0, null); Win.AppendMenuW(mv, _set.Edge == Spots[i].Edge && Math.Abs(_set.Along - Spots[i].Along) < 0.01 ? 8u : 0, 20 + i, Spots[i].Name); }
+        Win.AppendMenuW(m, 0x10, mv, "View");
         var up = _updates.MenuItem; Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, up.On ? 0 : 1u, 8, up.Text); Win.AppendMenuW(m, 0, 9, "Quit " + Name);
         Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input);
         int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
@@ -385,7 +385,7 @@ sealed class App : IActions
     public void MediaNext() => _media.Next();
     public void MediaPrev() => _media.Prev();
     public void MediaSeek(double f) => _media.Seek(f);
-    public float Volume(float d) => _audio.Nudge(d);
+    public float Volume(float d) => _audio.Nudge(d); public float VolumeTo(float v) => _audio.To(v);
     public (bool Plugged, int Percent)? Battery => _awake.Battery();
     public (string Mark, string Title, string Detail)? Sky => _weather.Current is { } n ? (Weather.Mark(n.Code, n.Day), $"{_weather.Degrees(n.Temp)}  {Weather.Words(n.Code, n.Day)}", $"{_set.WeatherName}  ·  High {_weather.Degrees(n.High)}, low {_weather.Degrees(n.Low)}") : null;
     public Send Sender => _send;

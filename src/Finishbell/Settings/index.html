@@ -29,6 +29,10 @@ nav { padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; }
 nav button { text-align: left; padding: 8px 10px; border-radius: 9px; color: var(--soft); transition: background .18s, color .18s; }
 nav button:hover { color: var(--ink); }
 nav button[aria-current=true] { background: var(--fill); color: var(--ink); font-weight: 500; }
+.look { font: inherit; font-size: 13px; color: inherit; width: 100%; margin: -8px 0 10px; padding: 7px 10px; border: 0; border-radius: 9px; background: var(--fill); flex: none; } .look::placeholder { color: var(--faint); } .look:focus { outline: 2px solid var(--ink); outline-offset: 0; } .look::-webkit-search-cancel-button { display: none; }
+.found button { display: block; width: 100%; text-align: left; padding: 11px 18px; } .found button + button { border-top: 1px solid var(--line); } .found button:first-child { border-radius: 16px 16px 0 0; } .found button:last-child { border-radius: 0 0 16px 16px; } .found button:only-child { border-radius: 16px; }
+.found button:hover, .found [aria-selected=true] { background: var(--fill); } .found b { font-weight: 500; } .found span { color: var(--faint); font-size: 12.5px; margin-left: 8px; } .found small { display: block; color: var(--soft); font-size: 12.5px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hit { animation: hit 2.4s var(--ease); outline: none; border-radius: 12px; } @keyframes hit { 0%, 55% { background: var(--fill2); } }
 .state { color: var(--faint); font-size: 12.5px; padding: 4px 0 4px 12px; white-space: nowrap; } .state.on { color: var(--ink); } .state:hover { text-decoration: underline; text-underline-offset: 3px; }
 nav .end { margin-top: auto; padding: 0 10px; color: var(--faint); font-size: 12px; }
 main { overflow-y: auto; padding: 22px 40px 48px 28px; }
@@ -172,9 +176,9 @@ const ICON = {
 let seq = 0; const waits = new Map()
 const host = window.chrome?.webview
 host?.addEventListener("message", (e) => { const w = waits.get(e.data.id); waits.delete(e.data.id); w?.(e.data) })
-const call = (op, body) => new Promise((done) => { if (!host) return done({ ok: false }); const id = ++seq; waits.set(id, done); host.postMessage({ id, op, body: body ?? {} }) })
+const call = (op, body) => new Promise((done) => { if (dry) return; if (!host) return done({ ok: false }); const id = ++seq; waits.set(id, done); host.postMessage({ id, op, body: body ?? {} }) })
 let S = {}
-async function save(patch) { Object.assign(S, patch); const r = await call("settings", patch); if (r.ok) S = r.data }
+async function save(patch) { INDEX = null; Object.assign(S, patch); const r = await call("settings", patch); if (r.ok) S = r.data }
 
 // ---- controls ----
 const toggle = (on, label, change, disabled) => { const b = el("button", { className: "sw", role: "switch", disabled: !!disabled, ariaLabel: label, ariaChecked: String(!!on) }); b.setAttribute("role", "switch"); b.onclick = async () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); if (await change(v) === false) b.setAttribute("aria-checked", !v) }; return b }
@@ -254,7 +258,7 @@ function tools(only, list = TOOLS) {
     const sub = el("small", {}, c.found ? where : "No longer on this PC"), extra = el("div", {}, el("p", {}, next))
     const more = el("div", { className: "more" + (c.on ? " on" : "") }, extra)
     if (id === "browser") extra.replaceChildren(browserHelp())
-    if (id === "claude" && !only) extra.append(row("Show usage limits", "Read from Claude Code’s status line in the terminal. If you have your own, it keeps working.", toggle(c.limits, "Show usage limits", async (v) => { const r = await call("connect", { what: "claude-limits", on: v }); if (r.ok) S.connections = r.data; return r.ok })))
+    if (id === "claude" && !only) extra.append(row("Show usage limits", "Read from Claude Code’s status line, which only the terminal has: with the desktop app alone nothing shows. If you have a status line of your own, it keeps working.", toggle(c.limits, "Show usage limits", async (v) => { const r = await call("connect", { what: "claude-limits", on: v }); if (r.ok) S.connections = r.data; return r.ok })))
     const sw = toggle(c.on, "Connect " + name, async (v) => {
       const r = await call("connect", { what: id, on: v }); sub.className = r.ok ? "" : "err"; sub.textContent = r.ok ? where : r.data?.error ?? "Finishbell is not running."
       if (r.ok) { S.connections = r.data; more.classList.toggle("on", v) } return r.ok
@@ -426,7 +430,7 @@ const PAGES = {
     el("div", { className: "group" }, ...under("widget", "Desktop widget", "A small card on your desktop. Drag it where you like, and it stays there.",
       flag("widgetWeather", "Weather", S.weather ? null : "Shows once Weather above is on."), flag("widgetTime", "Time and date"), flag("widgetEvents", "Next event", S.calendar ? null : "Shows once Next event above is on."), flag("widgetOnTop", "Keep above other windows", "Off: it lies on the desktop, behind your windows."))),
     el("p", { className: "note" }, "Weather and calendar use the internet, and only while they are on. Everything else stays on this PC.")],
-  "Pop-ups": () => [el("h1", {}, "Pop-ups"), el("p", {}, "A short word when something small changes. They stay away in full screen, while the island is open and while an agent waits for your answer."),
+  "Pop-ups": () => [el("h1", {}, "Pop-ups"), el("p", {}, "A short word when something small changes. They stay away in full screen and while an agent waits for your answer. In the open island, volume and brightness are a line at the bottom."),
     el("div", { className: "group" }, ...under("popVolume", "Volume", "However you change it: keys, headphones, the taskbar.", ...[row("Hide the one from Windows", S.volumeTaken ? "Another program uses the volume keys, so this does not work right now." : "Windows has no switch for it, so Finishbell answers the volume keys itself. A Windows update could break that. Windows gets its keys back in full screen and when Finishbell closes.", toggle(S.hideWindowsVolume, "Hide the one from Windows", (v) => save({ hideWindowsVolume: v })))]),
       flag("popBrightness", "Brightness", "For laptop screens. Windows does not say when an external monitor changes."), flag("popMic", "Microphone", "When it is muted or unmuted in Windows, for example with a key on the keyboard. A mute button inside Teams or Discord is not seen.")),
     el("div", { className: "group" }, ...under("popPower", "Charger and battery", "Plugged in, unplugged and running low.", row("Battery is low at", null, seg("Battery is low at", [[0, "Never"], [10, "10%"], [20, "20%"], [30, "30%"]], S.popLow, (x) => save({ popLow: x })))),
@@ -514,7 +518,7 @@ const PAGES = {
     el("div", { className: "group" }, flag("hotkeys", "Keyboard shortcuts"), row("Open or close the island", null, el("span", {}, ...["Ctrl", "Alt", "M"].map((k) => el("kbd", {}, k)))), row("Allow once", null, el("span", {}, ...["Ctrl", "Alt", "Y"].map((k) => el("kbd", {}, k)))), row("Deny", null, el("span", {}, ...["Ctrl", "Alt", "N"].map((k) => el("kbd", {}, k))))),
     el("p", { className: "note" }, "Allow and Deny work only while a question is on screen, and Allow only once you have had a moment to read it.")],
   Music: () => [el("h1", {}, "Music"), el("p", {}, "Whatever is playing on this PC: Spotify, Apple Music, YouTube in a browser, a podcast."),
-    el("div", { className: "group" }, flag("media", "Show what is playing"), flag("scrollVolume", "Scroll to change the volume", "Turn the wheel over the pill while something plays. Drag it sideways to skip.")),
+    el("div", { className: "group" }, flag("media", "Show what is playing"), flag("scrollVolume", "Scroll to change the volume", "Turn the wheel over the island, open or closed. While something plays, drag it sideways to skip.")),
     el("h2", {}, "Lyrics"), el("div", { className: "group" }, flag("lyrics", "Show lyrics", "Line by line with the song, when you open the island. For Apple Music, Spotify and other music apps, not browser tabs."), flag("lyricsPill", "In the closed island too", "The line being sung, while music is on its own up there.")),
     el("p", { className: "note" }, "Lyrics come from lrclib.net, a free and open database. While this is on, each song’s title, artist, album and length are sent there. Not every song has timed lyrics.")],
   Features: () => {
@@ -561,7 +565,74 @@ function updates() {
   const both = el("div", { className: "both" }); draw(); say(); setTimeout(follow, 0)
   return el("div", { className: "group" }, el("div", { className: "row" }, el("div", {}, el("b", {}, "Updates"), sub, notes, track), b), both)
 }
-function show(name) { for (const b of $("#nav").querySelectorAll("button")) b.setAttribute("aria-current", b.textContent === name); $("#main").replaceChildren(el("section", {}, PAGES[name]())); $("#main").scrollTop = 0 }
+let here = ""
+function show(name) { here = name; if ($("#look")) $("#look").value = ""; for (const b of $("#nav").querySelectorAll("button")) b.setAttribute("aria-current", b.textContent === name); $("#main").replaceChildren(el("section", {}, PAGES[name]())); $("#main").scrollTop = 0 }
+
+// ---- finding a setting ----
+/** Words people use for things that are called something else here. */
+const ALSO = {
+  "Start with Windows": "startup boot autostart launch login", "Sounds": "audio bell ring chime noise alert", "Mute": "silent quiet volume", "Position": "move place corner left right top bottom location", "When nothing is happening": "idle hide line", "Hide in full screen": "game gaming movie fullscreen", "Hide from screen sharing": "obs recording zoom teams capture privacy stream",
+  "Distance from the edge": "margin offset gap", "Main display": "monitor screen", "Whichever display the mouse is on": "monitor screen", "File shelf": "drag drop clipboard", "Scroll to change the volume": "wheel mouse sound", "Hide the one from Windows": "volume osd overlay flyout", "Volume": "sound audio slider", "Headphones and Bluetooth": "airpods earbuds wireless",
+  "Tell my phone": "mobile notification push android iphone ntfy", "Live page for my phone": "mobile browser remote", "Send to and from my phone": "airdrop transfer share mobile upload", "Stay awake while work is running": "sleep caffeine power", "Updates": "version upgrade new", "Check once a day": "update automatic", "Install updates by itself": "automatic auto",
+  "Show usage limits": "quota credits tokens rate week", "Claude Code": "anthropic ai agent", "Codex": "openai chatgpt ai agent", "Open when an agent asks": "approve allow deny permission popup", "Keyboard shortcuts": "hotkey keys", "Keyboard shortcut": "hotkey keys", "Weather": "temperature forecast", "Degrees": "celsius fahrenheit temperature", "Next event": "calendar meeting google outlook",
+  "Time": "clock", "Desktop widget": "gadget card", "Show what is playing": "music spotify media song", "Show lyrics": "words karaoke song", "Where your data is kept": "folder move storage location", "Quit Finishbell": "exit close", "Put what I use first": "history learn recent", "Web search": "google bing duckduckgo engine", "Backups and log": "logs debug", "Count my week": "statistics stats hours", "GitHub builds": "ci actions deploy",
+}
+const plain = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), cut = (t) => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+let INDEX, dry = false
+/** Read off the pages themselves, so that it can never say something else than they do. */
+function index() {
+  if (INDEX) return INDEX; INDEX = []; dry = true
+  try {
+    for (const page of Object.keys(PAGES)) {
+      const box = el("section", {}, PAGES[page]()), seen = {}; INDEX.push({ page, title: page, text: $("p", box)?.textContent ?? "", row: -1 }); if (page === "Features") continue
+      for (const e of box.querySelectorAll(".row, .pick > button")) {
+        const b = e.matches(".row") ? $("b", e) : null, title = b ? b.textContent : e.matches(".row") ? "" : e.textContent; if (!title) continue
+        const n = seen[title] = (seen[title] ?? -1) + 1, above = e.closest(".more")?.previousElementSibling
+        INDEX.push({ page, title, row: n, under: above ? $("b", above)?.textContent : "", text: $("small", e)?.textContent ?? "", more: [...e.querySelectorAll("button")].map((x) => x.textContent).join(" ") })
+      }
+    }
+  } finally { dry = false }
+  for (const x of INDEX) { x.name = cut(x.title); x.also = cut((ALSO[x.title] ?? "") + " " + (x.more ?? "") + " " + (x.under ?? "") + " " + x.page); x.words = cut(x.text) } return INDEX
+}
+/** One slip of the finger in a short word, two in a long one. The word may go on after it. */
+function slip(w, name) {
+  if (w[0] !== name[0]) return false; const most = w.length >= 8 ? 2 : 1, n = Math.min(name.length, w.length + most); let a = [], b = Array.from({ length: n + 1 }, (_, j) => j)
+  for (let i = 1; i <= w.length; i++) { const c = [i]; for (let j = 1; j <= n; j++) { c[j] = Math.min(b[j] + 1, c[j - 1] + 1, b[j - 1] + (w[i - 1] === name[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && w[i - 1] === name[j - 2] && w[i - 2] === name[j - 1]) c[j] = Math.min(c[j], a[j - 2] + 1) } a = b; b = c }
+  return Math.min(...b) <= most
+}
+const SMALL = new Set("a an the to of in on off my i is it do how for and or with when turn change set switch setting settings".split(" "))
+function search(text) {
+  const all = cut(text), big = all.filter((w) => !SMALL.has(w)), q = big.length ? big : all; if (!q.length) return []
+  const rank = (slips) => index().map((x) => {
+    let sum = 0
+    for (const w of q) {
+      const s = x.name.includes(w) ? 660 : x.name.some((n) => n.startsWith(w)) ? 620 : x.also.includes(w) ? 420 : w.length > 1 && x.also.some((n) => n.startsWith(w)) ? 340 : w.length > 2 && x.name.some((n) => n.includes(w)) ? 300 : w.length > 2 && x.words.some((n) => n.startsWith(w)) ? 180
+        : slips && w.length > 3 ? x.name.some((n) => slip(w, n)) ? 160 : x.also.some((n) => slip(w, n)) ? 120 : w.length > 4 && x.words.some((n) => slip(w, n)) ? 60 : 0 : 0
+      if (!s) return [0, x]; sum += s
+    }
+    return [sum / q.length + (cut(x.title).join(" ") === all.join(" ") ? 300 : 0) + (x.row < 0 ? 30 : 0) - Math.min(x.title.length, 60) / 2, x]
+  }).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, x]) => x)
+  const l = rank(false); return l.length ? l : rank(true)
+}
+function go(x) {
+  show(x.page); if (x.row < 0) return; const all = [...$("#main").querySelectorAll(".row, .pick > button")].filter((e) => (e.matches(".row") ? $("b", e)?.textContent : e.textContent) === x.title); let e = all[x.row] ?? all[0]; if (!e) return
+  for (let m; (m = e.closest(".more:not(.on)"));) e = m.previousElementSibling // it only shows once the switch above it is on
+  e.scrollIntoView({ block: "center" }); if (e.matches(".row")) e.tabIndex = -1; e.focus({ preventScroll: true }); e.classList.add("hit"); setTimeout(() => e.classList.remove("hit"), 2400)
+}
+function looking() {
+  const i = el("input", { type: "search", id: "look", className: "look", placeholder: "Find a setting", spellcheck: false, autocomplete: "off", ariaLabel: "Find a setting", maxLength: 80 }); let l = [], at = 0
+  const mark = () => { [...$("#main").querySelectorAll(".found button")].forEach((b, n) => { b.setAttribute("aria-selected", n === at); if (n === at) b.scrollIntoView({ block: "nearest" }) }) }
+  i.oninput = () => {
+    const t = i.value.trim(); if (!t) return show(here); l = search(t); at = 0; for (const b of $("#nav").querySelectorAll("button")) b.setAttribute("aria-current", "false")
+    const list = el("div", { className: "group found" }, l.map((x) => { const b = el("button", {}, el("b", {}, x.title), x.row < 0 ? null : el("span", {}, x.page + (x.under ? "  ›  " + x.under : "")), x.text ? el("small", {}, x.text) : null); b.setAttribute("role", "option"); b.onclick = () => go(x); return b })); list.setAttribute("role", "listbox"); list.ariaLabel = "Settings found"
+    $("#main").replaceChildren(el("section", { style: "animation: none" }, l.length ? list : el("p", { className: "note" }, "No setting like “" + t + "”."))); $("#main").scrollTop = 0; mark()
+  }
+  i.onkeydown = (e) => {
+    if (e.key === "Escape" && i.value) { e.preventDefault(); show(here) } else if (e.key === "Enter" && l[at] && i.value.trim()) { e.preventDefault(); go(l[at]) }
+    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && l.length && i.value.trim()) { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length; mark() }
+  }
+  addEventListener("keydown", (e) => { if (e.ctrlKey && !e.altKey && e.code === "KeyF" && $("#hello").classList.contains("gone")) { e.preventDefault(); i.focus(); i.select() } }); return i
+}
 
 // ---- welcome ----
 function welcome() {
@@ -586,7 +657,7 @@ function welcome() {
 }
 
 (async () => {
-  const r = await call("load"); S = r.data ?? {}
+  const r = await call("load"); S = r.data ?? {}; $("#nav").append(looking())
   for (const n of Object.keys(PAGES)) { const b = el("button", {}, n); b.onclick = () => show(n); $("#nav").append(b) }
   $("#app").hidden = false; show(r.page && PAGES[r.page] ? r.page : "Connections"); if (r.welcome) welcome()
   setTimeout(() => call("ready"), 30)
