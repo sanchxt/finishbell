@@ -16,6 +16,8 @@ Finishbell reads what these apps already show or write down. It installs nothing
 | Steam | Size, speed, time left, installing, ready to play | Its own log, from 100 MB. The percentage is worked out from the speed Steam writes down once a minute, so it can be off by a few percent |
 | OBS | Recording, streaming, saved. Warns you when a recording lost 2% of its frames or more | Its own log |
 | GitHub | Builds, tests and deployments after you push, and which one failed | Your own `gh` program. Off until switched on. Works for projects you or an agent push from a tracked terminal or agent session |
+| Epic Games Launcher, qBittorrent | Epic Games: progress, done, failed. qBittorrent: done | Their own logs, each through a [recipe](../addons/recipes/README.md) |
+| Any other app | Done, or what its recipe says | "Tell me when it is done" watches how much the program works. It may be a little late rather than wrong. Or write a recipe for its window title or log |
 | Blender | Progress and the last frame | A small add-on, or `finishbell` in front of the command |
 | Unreal, Movie Render Queue | Progress and the last frame | A Python file in Documents\UnrealEngine\Python, and one line in the start-up file there. Unreal's Python plugin has to be on in the project |
 | Houdini | Progress and the last frame | A package file in Documents\houdini20.5\packages, for each version found |
@@ -23,7 +25,18 @@ Finishbell reads what these apps already show or write down. It installs nothing
 | Ollama | Percentage, size and speed of a model being fetched | How many bytes Ollama has written. Two models at once show less, because nobody can say which one the bytes went to |
 | Hugging Face | Size and speed of a model being fetched | The unfinished files in its cache. Their full size is not written down, so there is no percentage |
 | PowerShell and Git Bash | Any command over 20 seconds | One line in the shell's startup file, switched on in Settings |
-| ffmpeg, After Effects' `aerender`, Remotion, Unreal's command line, npm, cargo and others | Progress where they print it | Through the terminal |
+| ffmpeg, After Effects' `aerender`, Remotion, Unreal's command line, npm, cargo and others | Progress where they print it, or where they tell the terminal with its progress code (OSC 9;4) | Through the terminal. The code is only seen with `finishbell` in front and output sent into a file or another program, because Windows Terminal keeps it to itself |
+
+## Other machines
+
+| | How |
+| --- | --- |
+| SSH servers, WSL | One Python file in `~/.finishbell` there, put in place when you add the machine and taken out when you remove it. It needs Python 3.6. It opens no port. What it sends can't open a file, a window or a program on this PC |
+| Another PC | The link of its live page. Stopping a job there works once that PC lets phones do things |
+| Klipper (Moonraker) | The printer's address, and a key if it asks for one |
+| OctoPrint | Address and an API key |
+| Prusa (PrusaLink) | Address and the password from the printer's screen |
+| Bambu Lab | Address, serial number and access code, straight to the printer on your network |
 
 ## The browser extension
 
@@ -44,9 +57,9 @@ It talks only to Finishbell on this PC. On chat pages it only notices that an an
 - After Effects as a percentage. It neither fills its taskbar button nor lets anyone look into the file it is writing.
 - Unreal's shader compiling and light building. Only Movie Render Queue.
 - Progress on the taskbar of Windows 10, which does not pass it on.
-- Epic Games, Xbox and other game stores.
+- Xbox and other game stores, apart from Steam and Epic Games.
 - Command Prompt (`cmd.exe`) by itself. Put `finishbell` in front of the command.
-- Downloads inside other apps, such as game launchers other than Steam, or a chat app. Windows does not reveal those.
+- Downloads inside other apps, such as a chat app. Windows does not reveal those. A recipe can help where the app writes a log.
 - Installers that finish within about six seconds. They are over before they are worth a word.
 
 ## What has been tested

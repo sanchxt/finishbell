@@ -3,11 +3,11 @@ using System.Runtime.InteropServices;
 
 namespace Finishbell.Services;
 
-/// <summary>What to do once a job is finished: "open", "sleep", "shutdown" or "scene:Name".</summary>
+/// <summary>What to do once a job is finished: "open", "sleep", "shutdown", "queue" or "scene:Name".</summary>
 static class Then
 {
-    public static bool Valid(string t) => t is "" or "open" or "sleep" or "shutdown" || t.StartsWith("scene:", StringComparison.Ordinal) && Scenes.Valid(t[6..]);
-    public static string Label(string t) => t switch { "open" => "open it", "sleep" => "sleep", "shutdown" => "shut down", _ when t.StartsWith("scene:", StringComparison.Ordinal) => "open " + t[6..], _ => "nothing" };
+    public static bool Valid(string t) => t is "" or "open" or "sleep" or "shutdown" or "queue" || t.StartsWith("scene:", StringComparison.Ordinal) && Scenes.Valid(t[6..]);
+    public static string Label(string t) => t switch { "open" => "open it", "sleep" => "sleep", "shutdown" => "shut down", "queue" => "start the queue", _ when t.StartsWith("scene:", StringComparison.Ordinal) => "open " + t[6..], _ => "nothing" };
 
     // Opening these would run them, which nobody meant by "open it when it is done".
     static readonly HashSet<string> Runs = new(StringComparer.OrdinalIgnoreCase) { ".exe", ".msi", ".msix", ".msixbundle", ".appx", ".appinstaller", ".bat", ".cmd", ".com", ".scr", ".pif", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".reg", ".jar", ".cpl", ".msc", ".chm", ".iso", ".img", ".vhd", ".vhdx", ".py", ".pyw", ".application", ".gadget", ".inf", ".scf", ".settingcontent-ms", ".library-ms", ".search-ms" };

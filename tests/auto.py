@@ -22,7 +22,7 @@ def titles():
     a.wait(); ok("reached the end: done", until(lambda: any("photos.7z" in x["title"] and x["state"] == "done" for x in call("GET", "/v1/activities")), 4), call("GET", "/v1/activities"))
 
 def downloads():
-    D = os.path.join(W, "Downloads"); [os.remove(os.path.join(D, f)) for f in os.listdir(D)]
+    D = os.path.join(W, "Downloads"); [os.remove(os.path.join(D, f)) for f in os.listdir(D) if os.path.isfile(os.path.join(D, f))]
     def get(part, real, keep):
         p = os.path.join(D, part)
         with open(p, "wb") as f:
@@ -61,6 +61,9 @@ def exports():
 
 def away():
     got = []
+    def dismiss(): # what nobody has seen is kept for the next start, so it must not stay behind
+        if state()["missed"]: call("POST", "/v1/open", {}); until(lambda: call("POST", "/v1/test", {"press": "missedok"})["pressed"], 4); call("POST", "/v1/close", {})
+    dismiss()
     class P(http.server.BaseHTTPRequestHandler):
         def do_POST(s): got.append(json.loads(s.rfile.read(int(s.headers["Content-Length"])))); s.send_response(200); s.end_headers()
         def log_message(s, *a): pass
@@ -70,7 +73,7 @@ def away():
     time.sleep(1.6); job("aw0", title="here.mp4", state="running"); job("aw0", state="done"); time.sleep(.5); ok("nothing sent while you are here", len(got) == 1, got)
     call("POST", "/v1/test", {"idle": 9999}); time.sleep(1.6); [job(i, title=t, state="running") for i, t in (("aw1", "secret-client.mp4"), ("aw2", "npm run build"))]; job("aw1", state="done"); job("aw2", state="failed", detail="Type error in app.ts"); time.sleep(1.5)
     ok("two notices, without names", len(got) == 3 and "secret" not in json.dumps(got) and any("failed" in g["message"] for g in got), got); call("POST", "/v1/settings", {"phoneNames": True}); job("aw3", title="shot_04", state="running"); job("aw3", state="done"); time.sleep(1); ok("with names once allowed", "shot_04" in got[-1]["message"], got[-1:])
-    ok("no summary until you are back", not state()["missed"]); call("POST", "/v1/test", {"idle": 0}); time.sleep(1.8); s = state(); ok("summary when you are back, failure first", len(s["missed"]) >= 3 and "failed" in s["missed"][0], s["missed"])
+    ok("no summary until you are back", not state()["missed"]); call("POST", "/v1/test", {"idle": 0}); time.sleep(1.8); s = state(); ok("summary when you are back, failure first", len(s["missed"]) >= 3 and "failed" in s["missed"][0], s["missed"]); dismiss(); ok("gone once dismissed", not state()["missed"], state()["missed"])
     call("POST", "/v1/test", {}); call("POST", "/v1/settings", {"phone": False, "phoneNames": False, "phoneServer": "https://ntfy.sh"}); srv.shutdown()
 
 def usual():
@@ -124,7 +127,7 @@ def steam():
     add("AppID 228980 update started : download 0/300000000, store 0/0"); add("Current download rate: 100.000 Mbps"); time.sleep(3); ok("Steam: shared tools stay out", job_("steam") is None)
 
 def obs():
-    D = os.path.join(W, "AppData", "obs-studio", "logs"); os.makedirs(D, exist_ok=True); [os.remove(os.path.join(D, f)) for f in os.listdir(D)]; f = os.path.join(D, time.strftime("%Y-%m-%d %H-%M-%S") + ".txt"); now = lambda: time.strftime("%H:%M:%S") + ".123: "; add = lambda *l: open(f, "a").write("".join(now() + x + "\n" for x in l)); clip = os.path.join(W, "Films", "take 3.mkv"); open(clip, "wb").write(b"0" * (3 << 20))
+    D = os.path.join(W, "AppData", "obs-studio", "logs"); os.makedirs(D, exist_ok=True); [os.remove(os.path.join(D, f)) for f in os.listdir(D) if os.path.isfile(os.path.join(D, f))]; f = os.path.join(D, time.strftime("%Y-%m-%d %H-%M-%S") + ".txt"); now = lambda: time.strftime("%H:%M:%S") + ".123: "; add = lambda *l: open(f, "a").write("".join(now() + x + "\n" for x in l)); clip = os.path.join(W, "Films", "take 3.mkv"); open(clip, "wb").write(b"0" * (3 << 20))
     add("==== Startup complete ====", "==== Recording Start ====", f"[ffmpeg muxer: 'x'] Writing file '{clip.replace(chr(92), '/')}'..."); ok("OBS: recording", until(lambda: (job_("obs-rec") or {}).get("state") == "running", 7), job_("obs-rec")); add("==== Recording Stop ====", "Video stopped, number of skipped frames due to encoding lag: 1/2938 (0.0%)")
     ok("OBS: saved", until(lambda: (lambda j: j["state"] == "done" and j["title"] == "Recording saved" and j["note"] == "take 3.mkv, 3 MB" and j["open"] == clip)(job_("obs-rec")), 10), job_("obs-rec")); add("==== Recording Start ====", "Writing file 'E:/x.mp4'..."); until(lambda: job_("obs-rec")["state"] == "running", 6); add("==== Recording Stop ====", "Video stopped, number of skipped frames due to encoding lag: 2578/2938 (87.7%)")
     ok("OBS: warns about lost frames", until(lambda: "88%" in job_("obs-rec")["note"], 10), job_("obs-rec")); add("==== Streaming Start ===="); ok("OBS: live", until(lambda: (job_("obs-live") or {}).get("state") == "running", 6)); add("==== Streaming Stop ===="); ok("OBS: stream ended", until(lambda: job_("obs-live")["state"] == "done", 6))

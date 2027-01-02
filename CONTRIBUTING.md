@@ -33,10 +33,10 @@ To try a change to the browser extension, switch on **Browser extension** in Set
 | `src/Finishbell/Services` | Everything it watches or talks to, one file per subject |
 | `src/Finishbell/Settings` | The settings window and the phone page |
 | `src/Cli`, `src/Setup` | The `finishbell` command, and the installer |
-| `addons` | Blender, Unreal, Houdini, ComfyUI, browsers, shells, agents, Python |
+| `addons` | Blender, Unreal, Houdini, ComfyUI, browsers, shells, agents, Python, recipes for more apps, and the helper for other machines |
 | `tests` | Scripts that drive a running test copy |
 
-You may not need the app's code at all: [the local API](docs/api.md) lets any script or plugin show its progress.
+You may not need the app's code at all: [the local API](docs/api.md) lets any script or plugin show its progress, and a [recipe](addons/recipes/README.md) is a small text file that teaches Finishbell another app. New recipes are very welcome.
 
 ## Tests
 

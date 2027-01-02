@@ -1,0 +1,10 @@
+{
+  "name": "qBittorrent",
+  "about": "Tells you when a download has finished. Its log says nothing about how far one is",
+  "app": "qbittorrent",
+  "icon": "download",
+  "log": {
+    "file": "%LOCALAPPDATA%\\qBittorrent\\logs\\qbittorrent.log",
+    "done": "Torrent download finished\\. Torrent: \"(?<name>.+)\""
+  }
+}

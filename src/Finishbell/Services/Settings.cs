@@ -23,6 +23,8 @@ sealed class Settings
     public bool Media { get; set; } = true;
     public bool ScrollVolume { get; set; } = true;
     public int TrackAfterSeconds { get; set; } = 20;       // a terminal command this long is worth showing; read by the shell helper too
+    public List<Machine> Machines { get; set; } = [];     // others whose work shows here; what is secret about them is in machines.dat
+    public List<string> RecipesOff { get; set; } = [];     // recipes that are not to be used
     public bool WatchApps { get; set; } = true;            // percentages in window titles, Media Encoder, HandBrake
     public bool WatchCloud { get; set; } = true;           // files on their way into OneDrive, Dropbox or iCloud
     public bool WatchDownloads { get; set; } = true; public bool WatchInstalls { get; set; } = true;
@@ -30,13 +32,16 @@ sealed class Settings
     public bool Phone { get; set; }                        // off until asked for, like everything that uses the internet
     public string PhoneServer { get; set; } = "https://ntfy.sh"; public string PhoneTopic { get; set; } = "";
     public bool PhoneNames { get; set; } public bool PhoneAlways { get; set; }
+    public bool PhoneProgress { get; set; } public bool PhoneButtons { get; set; } public bool PhonePicture { get; set; } // one silent notice with the progress; Stop and Run again on notices; the finished picture with it
     public bool PhoneAnswer { get; set; }                  // Allow and Deny buttons on the notice; shows the whole command there
+    public bool Chat { get; set; } public bool ChatNames { get; set; } public bool ChatAlways { get; set; } // the same notices in Discord, Slack or Telegram; the addresses are in chat.dat
     public bool LearnTimes { get; set; } = true;           // remembers how long repeated work takes, on this PC only
     public bool Github { get; set; }                       // follow builds after a push; uses the internet through your own gh
     public bool Lyrics { get; set; } public bool LyricsPill { get; set; } // timed lyrics from lrclib.net; also in the closed pill
     public bool UpdateCheck { get; set; } public bool UpdateAuto { get; set; } // look once a day; install by itself when nothing is running
     public string UpdateTold { get; set; } = ""; public string UpdateTried { get; set; } = ""; public string LastVersion { get; set; } = "";
-    public bool PhoneView { get; set; } public string PhoneViewKey { get; set; } = ""; // a page for the phone, on your own network
+    public bool PhoneView { get; set; } public bool PhoneDo { get; set; } public bool PhoneAgents { get; set; } public bool PhoneScreen { get; set; } public bool PhoneKeys { get; set; } // what the phone page may do beyond looking; its code is in machines.dat
+    // a page for the phone, on your own network
     public bool Shelf { get; set; }                        // files parked on the island
     public bool KeepAwake { get; set; } = true;            // no sleep while something you wait for is running
     public int AwakeBattery { get; set; }                  // on battery: 0 never, otherwise down to this many percent

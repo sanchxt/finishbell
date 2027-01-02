@@ -23,7 +23,7 @@ sealed class Stuck(Hub hub, Settings set, Action<Job> jump)
         foreach (var j in run)
         {
             if (!_seen.TryGetValue(j, out var s)) _seen[j] = s = new();
-            if (j.Asks.Length > 0 != s.Asked) { s.Asked = !s.Asked; if (s.Asked) Say(j, "ask-", $"{j.Title} is asking something", j.Asks, 84, "A command is waiting for an answer"); else hub.Untell("ask-" + j.Id); }
+            if (j.Asks.Length > 0 != s.Asked) { s.Asked = !s.Asked; if (s.Asked && j.Icon == "print") Say(j, "ask-", $"{j.Title} is paused", j.Asks, 84, "Your 3D printer is waiting"); else if (s.Asked) Say(j, "ask-", $"{j.Title} is asking something", j.Asks, 84, "A command is waiting for an answer"); else hub.Untell("ask-" + j.Id); }
             if (!s.Slow && j.Usual is { Runs: >= 2 } u && j.Progress is null && j.Elapsed.TotalSeconds > u.Seconds * 2.5 + 60) { s.Slow = true; Say(j, "quiet-", $"{j.Title} takes unusually long", $"Usually {Fmt.About(u.Seconds)}, now {Fmt.About(j.Elapsed.TotalSeconds)}", 58, "A job is taking much longer than usual"); }
             if (!look || j.Pid == 0 || s.Asked) continue;
             tree ??= Tree(); var (cpu, moved, known) = Use(j.Pid, tree); double secs = Every;
@@ -38,7 +38,7 @@ sealed class Stuck(Hub hub, Settings set, Action<Job> jump)
         hub.Tell(new() { Key = kind + j.Id, Title = title, Icon = kind == "ask-" ? "\uE9CE" : "\uE916", Priority = priority, Rows = { new("job", detail, j.Detail, j.Window != 0 ? "Go to window" : "", j.Window != 0 ? () => jump(j) : null) } }); Told?.Invoke(plain, $"{title}. {detail}");
     }
 
-    static Dictionary<uint, List<(uint, string)>> Tree()
+    internal static Dictionary<uint, List<(uint, string)>> Tree()
     {
         var d = new Dictionary<uint, List<(uint, string)>>(); nint s = CreateToolhelp32Snapshot(2, 0); if (s == -1) return d; var e = new ENTRY { Size = (uint)Marshal.SizeOf<ENTRY>() };
         if (Process32FirstW(s, ref e)) do { if (!d.TryGetValue(e.Parent, out var l)) d[e.Parent] = l = []; l.Add((e.Pid, e.Name)); } while (Process32NextW(s, ref e)); Win.CloseHandle(s); return d;
@@ -55,6 +55,13 @@ sealed class Stuck(Hub hub, Settings set, Action<Job> jump)
             try { if (GetProcessTimes(h, out _, out _, out long k, out long u)) cpu += k + u; else known = false; if (GetProcessIoCounters(h, out var io)) bytes += (long)(io.ReadBytes + io.WriteBytes + io.OtherBytes); } finally { Win.CloseHandle(h); }
         }
         return (cpu, bytes, known);
+    }
+
+    /// <summary>One process by itself: processor time, bytes moved and when it began.</summary>
+    internal static (long Cpu, long Io, long Made)? Use(uint pid)
+    {
+        nint h = Win.OpenProcess(0x1000, false, pid); if (h == 0) return null;
+        try { return GetProcessTimes(h, out long made, out _, out long k, out long u) ? (k + u, GetProcessIoCounters(h, out var io) ? (long)(io.ReadBytes + io.WriteBytes + io.OtherBytes) : 0, made) : null; } finally { Win.CloseHandle(h); }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct ENTRY { public uint Size, Usage, Pid; public nint Heap; public uint Module, Threads, Parent; public int Priority; public uint Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name; }

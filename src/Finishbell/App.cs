@@ -11,10 +11,10 @@ using Vortice.Mathematics;
 
 namespace Finishbell;
 
-sealed class App : IActions
+sealed partial class App : IActions
 {
     public const string Name = "Finishbell";
-    readonly Settings _set = Settings.Load(); readonly Hub _hub; readonly Host _host; readonly Media _media; readonly Lyrics _lyrics; readonly Audio _audio = new(); readonly Images _img; readonly Agents _agents; readonly Api _api; readonly Away _away; readonly Week _week; readonly Phone _phone; readonly Watch _watch; readonly Github _github; readonly Updates _updates; readonly Awake _awake; readonly Care _care; readonly Pickup _pickup; readonly Stuck _stuck; readonly Resume _resume; readonly Browsers _browsers; readonly Live _live; readonly Shelf _shelf; readonly Weather _weather; readonly Calendars _calendars; readonly Send _send; readonly Pops _pops;
+    readonly Settings _set = Settings.Load(); readonly Hub _hub; readonly Host _host; readonly Media _media; readonly Lyrics _lyrics; readonly Audio _audio = new(); readonly Images _img; readonly Agents _agents; readonly Api _api; readonly Away _away; readonly Week _week; readonly Phone _phone; readonly Watch _watch; readonly Github _github; readonly Updates _updates; readonly Awake _awake; readonly Care _care; readonly Pickup _pickup; readonly Stuck _stuck; readonly Resume _resume; readonly Browsers _browsers; readonly Live _live; readonly Shelf _shelf; readonly Weather _weather; readonly Calendars _calendars; readonly Send _send; readonly Pops _pops; readonly Until _until; readonly Night _night; readonly Fix _fix; readonly Recipes _recipes; readonly Machines _machines; readonly Chat _chat;
     List<string> _scenes = []; string? _scene; (CountDown Timer, bool Off)? _power; string _why = "closed by Windows or another program";
     readonly FileList _names; readonly Find _find; readonly Icons _icons; DateTime _found; bool _searchTaken;
     readonly WinEventProc _fore; nint _icon; bool _full; int _tick; bool _keysOn;
@@ -24,18 +24,18 @@ sealed class App : IActions
     {
         Host? h = null; _hub = new Hub(a => h!.Post(a)); _img = new Images(() => h?.Gpu); _names = new FileList(_set, () => _full); _find = new Find(_hub, _set, _names, Deeds); _icons = new Icons(_hub, () => h?.Gpu);
         _host = h = new Host(_hub, _set, _find, _ => this);
-        _lyrics = new Lyrics(_hub, _set); _media = new Media(_hub, _lyrics.Follow); _agents = new Agents(_hub, _set, () => _full); _api = new Api(Route); _away = new Away(_hub, _set); _week = new Week(_hub, _set); _phone = new Phone(_set); _watch = new Watch(_hub, _set); _github = new Github(_hub, _set); _updates = new Updates(_set, _hub, Quiet, f => _host.OpenCard(true, f));
-        _awake = new Awake(_hub, _set, () => _set is { Phone: true, PhoneAnswer: true }); _care = new Care(_hub, _set, _awake); _pickup = new Pickup(_hub, _set, SceneOpen); _stuck = new Stuck(_hub, _set, j => { Win.Focus(j.Window); _host.Close(); }); _resume = new Resume(_hub, _set); _browsers = new Browsers(_hub); _live = new Live(_hub, _set, f => OnUi(f)); _shelf = new Shelf(_hub, _set, () => _host.Input); _send = new Send(_hub, _set, _shelf, () => _host.Input, f => _host.OpenCard(true, f)); _shelf.ToPhone = () => _send.Start([.. _shelf.Files]); _host.Dropped = Dropped; _pops = new Pops(_hub, _set, _audio, _awake, _host.View); _host.DragOut = _shelf.DragOut; _weather = new Weather(_hub, _set); _calendars = new Calendars(_hub, _set);
-        void Tell(string plain, string named, bool urgent) { if (_away.Gone || _set.PhoneAlways) _phone.Notify(plain, named, urgent, false); }
-        _care.Found += t => Tell(t.Title, $"{t.Title}. {t.Detail}", true); _stuck.Told += (a, b) => { Sound(Moment.Ask); Tell(a, b, true); }; _resume.Told += (a, b) => Tell(a, b, false); _pickup.Told += (a, b) => _phone.Notify(a, b, true, true);
-        _awake.LimitEnds = () => _resume.Waiting; _agents.Limited += _resume.Hit; _agents.Active += _resume.Moved; _host.Hold = Holding; _pickup.Watch();
-        _agents.Raise += q => { if (_set.OpenOnRequest) _host.OpenCard(true); Sound(Moment.Ask); Keys(); if (!_away.Gone && !_set.PhoneAlways) return;
-            if (_set.PhoneAnswer && q.Questions == null) _phone.Ask(q, yes => _hub.Post(() => { if (_hub.Requests.Contains(q)) { Log.Write("answered from the phone"); Answer(q, yes); } })); else _phone.Notify("A coding agent needs your permission", $"{q.Session.AgentName} needs you in {q.Session.Project}", true, false); };
-        _agents.Remote = () => _away.Gone && _set is { Phone: true, PhoneAnswer: true };
-        _agents.Needs += s => { Sound(Moment.Ask); if (_away.Gone || _set.PhoneAlways) _phone.Notify("A coding agent is waiting for you", $"{s.AgentName} is waiting for you in {s.Project}", true, false); };
+        _lyrics = new Lyrics(_hub, _set); _media = new Media(_hub, _lyrics.Follow); _agents = new Agents(_hub, _set, () => _full); _api = new Api(Route); _away = new Away(_hub, _set); _week = new Week(_hub, _set); _phone = new Phone(_set); _chat = new Chat(_set); _fix = new Fix(_hub); _night = new Night(_hub, PowerSoon, (a, b, bad) => Out(a, b, false, bad)); _until = new Until(_hub); _watch = new Watch(_hub, _set, _until, _recipes = new Recipes(_hub, _set)); _machines = new Machines(_hub, _set, _agents); _github = new Github(_hub, _set); _updates = new Updates(_set, _hub, Quiet, f => _host.OpenCard(true, f));
+        _awake = new Awake(_hub, _set, () => _set is { Phone: true, PhoneAnswer: true }); _care = new Care(_hub, _set, _awake, () => _night.On && _night.Waiting > 0 ? (_night.Waiting, _night.When) : null); _pickup = new Pickup(_hub, _set, SceneOpen, id => _night.Owns(id)); _stuck = new Stuck(_hub, _set, j => { Win.Focus(j.Window); _host.Close(); }); _resume = new Resume(_hub, _set); _browsers = new Browsers(_hub); _live = new Live(_hub, _set, f => OnUi(f), PhoneMore, PhoneDoes); _shelf = new Shelf(_hub, _set, () => _host.Input); _send = new Send(_hub, _set, _shelf, () => _host.Input, f => _host.OpenCard(true, f)); _shelf.ToPhone = () => _send.Start([.. _shelf.Files]); _host.Dropped = Dropped; _pops = new Pops(_hub, _set, _audio, _awake, _host.View); _host.DragOut = _shelf.DragOut; _weather = new Weather(_hub, _set); _calendars = new Calendars(_hub, _set);
+        void Tell(string plain, string named, bool urgent) => Out(plain, named, urgent, false);
+        _care.Found += t => Tell(t.Title, $"{t.Title}. {t.Detail}", true); _stuck.Told += (a, b) => { Sound(Moment.Ask); Tell(a, b, true); }; _resume.Told += (a, b) => Tell(a, b, false); _pickup.Told += (a, b) => { _phone.Notify(a, b, true, true); _chat.Tell(a, b, true); };
+        _awake.LimitEnds = () => _resume.Waiting || _night.On; _agents.Limited += _resume.Hit; _agents.Active += _resume.Moved; _host.Hold = Holding; _pickup.Watch();
+        _agents.Raise += q => { if (_set.OpenOnRequest) _host.OpenCard(true); Sound(Moment.Ask); Keys(); const string asks = "A coding agent needs your permission"; string who = $"{q.Session.AgentName} needs you in {q.Session.Project}"; _chat.Tell(asks, who, _away.Gone); if (!_away.Gone && !_set.PhoneAlways) return;
+            if (_set.PhoneAnswer && q.Questions == null) _phone.Ask(q, yes => _hub.Post(() => { if (_hub.Requests.Contains(q)) { Log.Write("answered from the phone"); Answer(q, yes); } })); else if (!(_set.PhoneAnswer && _phone.Choose(q, s => _hub.Post(() => { if (!_hub.Requests.Contains(q)) return; Log.Write("answered from the phone"); q.Answers.Clear(); q.Answers[Hub.Str((JsonObject)q.Questions!["questions"]![0]!, "question") ?? ""] = [s]; AnswerQuestion(q); })))) _phone.Notify(asks, who, true, false); };
+        _agents.Remote = () => _away.Gone && (_set is { Phone: true, PhoneAnswer: true } || _set is { PhoneView: true, PhoneAgents: true } && _live.Watched);
+        _agents.Needs += s => { Sound(Moment.Ask); Out("A coding agent is waiting for you", $"{s.AgentName} is waiting for you in {s.Project}", true, false); };
         _hub.Announce += (_, _, p) => { if (p != Phase.Running) Sound(p == Phase.Done ? Moment.Done : Moment.Failed); };
-        _hub.Announce += Note; _hub.Finished += AndThen;
-        _hub.Changed += Keys;
+        _phone.Page = () => _live.Page(); _hub.Announce += Note; _hub.Finished += AndThen;
+        _hub.Changed += Keys; _hub.Changed += _live.News;
         _host.Message += OnMessage; _host.SecondTick += Second; _widget = new(_host, _set, this) { Menu = WidgetMenu };
         _fore = (_, ev, w, obj, _, _, _) => { if (obj == 0) Foreground(); };
     }
@@ -48,10 +48,10 @@ sealed class App : IActions
         if (_set.Hotkeys) RegisterOpenKey(true); SearchKeys();
         if (DataFolder.Problem.Length > 0) { _set.Welcomed = true; _hub.Tell(new Notice { Key = "data", Title = "Your data folder", Icon = "\uE7BA", Priority = 80, Rows = { new("why", DataFolder.Problem.Split(": ", 2)[0].Split(". ", 2)[0], DataFolder.Problem.Split([": ", ". "], 2, StringSplitOptions.None).Last()) } }); } else if (DataFolder.Moved && !_test) OpenSettings("--page About");
         if (!_set.Welcomed) { _set.Welcomed = true; _set.Save(); OpenSettings("--welcome"); }
-        _hub.Usual.On = _set.LearnTimes; _hub.Usual.Load(); _away.Load(); _week.Load(); _watch.Start(); _github.Start(); _updates.Start(); _live.Follow(); _shelf.Follow(); _calendars.Load(); _pops.Start(() => _host.Input); VolumeKeys(); Rescan(); _pickup.Start();
+        _hub.Usual.On = _set.LearnTimes; _hub.Usual.Load(); _away.Load(); _week.Load(); _watch.Start(); _github.Start(); _updates.Start(); _live.Follow(); _shelf.Follow(); _calendars.Load(); _pops.Start(() => _host.Input); VolumeKeys(); Rescan(); _night.Load(); _pickup.Start(); _machines.Follow();
         Log.Write($"started, port {_api.Port}");
         _host.Run();
-        _send.Stop("Finishbell closes"); _awake.Stop(); _names.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _widget.Dispose(); _host.Dispose(); Log.Write("stopped: " + _why);
+        _machines.Close(); _send.Stop("Finishbell closes"); _awake.Stop(); _names.Stop(); _week.Save(); Tray(2); foreach (var r in _hub.Requests) r.Answer.TrySetResult(null); _widget.Dispose(); _host.Dispose(); Log.Write("stopped: " + _why);
     }
 
     /// <summary>Starts a new copy, which waits for this one to close. The settings window closes too, because its files move as well.</summary>
@@ -79,9 +79,9 @@ sealed class App : IActions
 
     void Second()
     {
-        _hub.Tick(); _away.Tick(); _week.Tick(_away.Gone); PowerTick(); _awake.Tick(); _care.Tick(); _pickup.Tick(); _stuck.Tick(); _resume.Tick(); Reason(); if (++_tick % 30 == 0) _agents.DropStaleLimits(); _agents.ClaudeStops(); if (_tick % 5 == 0) _agents.CodexStops();
-        if (_set.Github && _tick % 5 == 0) foreach (var s in _hub.Sessions.Values) _github.Folder(s.Cwd);
-        _updates.Tick(); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick(); _names.Tick(); if (_find.On) _found = DateTime.UtcNow; else if (_found != default && DateTime.UtcNow - _found > TimeSpan.FromSeconds(30)) { _found = default; _icons.Drop(); }
+        _hub.Tick(); _away.Tick(); _week.Tick(_away.Gone); PowerTick(); _awake.Tick(); _care.Tick(); _pickup.Tick(); _stuck.Tick(); _resume.Tick(); _night.Tick(); _fix.Tick(); Reason(); if (++_tick % 30 == 0) _agents.DropStaleLimits(); _agents.ClaudeStops(); if (_tick % 5 == 0) _agents.CodexStops();
+        if (_set.Github && _tick % 5 == 0) foreach (var s in _hub.Sessions.Values) if (s.On.Length == 0) _github.Folder(s.Cwd);
+        _updates.Tick(); _phone.Follow(_away.Gone, [.. _hub.Jobs.Values.Where(j => j.Phase == Phase.Running && j.Icon is not ("scene" or "update"))], j => _hub.Post(() => { Log.Write("stop from the phone"); Stop(j); })); _weather.Tick(_away.Gone); _calendars.Tick(_away.Gone); _send.Tick(); _pops.Tick(); _names.Tick(); if (_find.On) _found = DateTime.UtcNow; else if (_found != default && DateTime.UtcNow - _found > TimeSpan.FromSeconds(30)) { _found = default; _icons.Drop(); }
         if (_set.Display == "cursor" && !_host.View.Open) _host.Place();
         Foreground(); if (_tick % 5 == 0) _host.Raise(); _widget.Refresh(_full);
     }
@@ -138,7 +138,7 @@ sealed class App : IActions
         else if (msg == Win.WM_SETTINGCHANGE) { Motion(); _host.Place(); System.Globalization.CultureInfo.CurrentCulture.ClearCachedData(); _host.View.Dirty(); } // the taskbar may have moved
         else if (msg == 0x1E) { TimeZoneInfo.ClearCachedData(); _host.View.Dirty(); } // WM_TIMECHANGE: a new time or time zone
         else if (msg == Win.WM_HOTKEY) Key((int)w);
-        else if (msg == Win.WM_POWERBROADCAST) _pops.Power(w, l);
+        else if (msg == Win.WM_POWERBROADCAST) { _pops.Power(w, l); if (w is 0x12 or 0x7) _machines.Woke(); }
         else if (msg == Win.WM_CLOSE) _host.Quit = true;
         else if (msg == 0x16 && w == 0) { _pickup.Thaw(); }
         else if (msg == 0x16 && w != 0) { _why = "Windows is shutting down or signing out"; _host.Quit = true; } // WM_ENDSESSION
@@ -168,9 +168,10 @@ sealed class App : IActions
         if (_set.Search) Win.AppendMenuW(m, 0, 10, "Search" + (_searchTaken ? "" : "\t" + _set.SearchKeys)); Win.AppendMenuW(m, 0, 1, "Settings"); Win.AppendMenuW(m, 0x800, 0, null);
         nint t = Win.CreatePopupMenu(); foreach (int n in new[] { 1, 5, 10, 15, 25, 45, 60 }) Win.AppendMenuW(t, 0, 100 + n, n == 1 ? "1 minute" : $"{n} minutes");
         Win.AppendMenuW(m, 0x10, t, "Start a timer");
+        nint wa = Win.CreatePopupMenu(); var open = Apps.Open().Where(w => w.App.Length > 0).Take(18).ToList(); for (int i = 0; i < open.Count; i++) Win.AppendMenuW(wa, 0, 400 + i, Hub.Clip(Until.Short(open[i].Title, open[i].App), 60)!.Replace("&", "&&")); if (open.Count > 0) Win.AppendMenuW(m, 0x10, wa, "Tell me when it is done"); else Win.DestroyMenu(wa);
         nint sc = Win.CreatePopupMenu(); var names = Scenes.Names(); for (int i = 0; i < names.Count && i < 100; i++) Win.AppendMenuW(sc, 0, 200 + i, "Open " + names[i]);
         if (names.Count > 0) Win.AppendMenuW(sc, 0x800, 0, null); Win.AppendMenuW(sc, 0, 4, "Save what is open now"); string? cur = Scenes.Current(); Win.AppendMenuW(sc, cur == null ? 1u : 0, 5, cur == null ? "Close scene" : "Close " + cur);
-        Win.AppendMenuW(m, 0x10, sc, "Scenes"); if (_set.Send) Win.AppendMenuW(m, 0, 6, "Send to or from your phone"); Win.AppendMenuW(m, 0, 7, "Can I leave?"); Win.AppendMenuW(m, 0x800, 0, null);
+        Win.AppendMenuW(m, 0x10, sc, "Scenes"); if (_set.Send) Win.AppendMenuW(m, 0, 6, "Send to or from your phone"); Win.AppendMenuW(m, 0, 12, "Queue" + (_night.Waiting is > 0 and var qn ? $"\t{qn} waiting" : "")); Win.AppendMenuW(m, 0, 7, "Can I leave?"); Win.AppendMenuW(m, 0x800, 0, null);
         if (!_set.Sounds) Win.AppendMenuW(m, 1, 0, "Notification sounds are off");
         else if (Muted) Win.AppendMenuW(m, 0, 50, "Unmute notification sounds" + (_set.Muted == DateTime.MaxValue ? "" : $"\tMuted until {_set.Muted!.Value.ToLocalTime():t}"));
         else
@@ -185,7 +186,7 @@ sealed class App : IActions
         var up = _updates.MenuItem; Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, up.On ? 0 : 1u, 8, up.Text); Win.AppendMenuW(m, 0, 9, "Quit " + Name);
         Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input);
         int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
-        if (c == 10) _host.Search(toggle: false); else if (c == 11) { _set.Widget = !_set.Widget; Apply(); } else if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
+        if (c == 10) _host.Search(toggle: false); else if (c == 11) { _set.Widget = !_set.Widget; Apply(); } else if (c == 12) OpenSettings("--page Queue"); else if (c == 1) OpenSettings(); else if (c == 8) _updates.Click(); else if (c == 9) { _why = "Quit in the tray menu"; _host.Quit = true; } else if (c >= 400) Watch(open[c - 400].Window); else if (c >= 200) SceneOpen(names[c - 200]); else if (c > 100) _hub.StartTimer(TimeSpan.FromMinutes(c - 100));
         else if (c == 6) { if (_send.Start() is { } no) _host.View.Announce("send", no, Phase.Failed); } else if (c == 7) LeaveCheck(); else if (c == 30) { _set.KeepAwake = !_set.KeepAwake; Apply(); } else if (c is > 30 and < 39) _awake.Until = DateTime.UtcNow.AddHours(c - 30); else if (c is 39 or 40) _awake.Until = c == 40 || _awake.Until == DateTime.MaxValue ? null : DateTime.MaxValue;
         else if (c is >= 20 and < 26) { (_, _set.Edge, _set.Along) = Spots[c - 20]; Apply(); } else if (c == 4) SceneSave(); else if (c == 5) SceneClose();
         else if (c == 3) { _set.Media = !_set.Media; Apply(); }
@@ -202,7 +203,7 @@ sealed class App : IActions
     void LeaveCheck() { _care.Show(); _host.OpenCard(true, "note:check"); }
 
     /// <summary>Nothing would be lost by closing for a moment. When nobody asked for it, it also stays out of the way of whoever is looking.</summary>
-    bool Quiet(bool asked) => _hub.Requests.Count == 0 && _hub.Timers.All(t => t.Rang && asked) && _power == null && _hub.Jobs.Values.All(j => j.Phase != Phase.Running) && _hub.Sessions.Values.All(s => s.State is not (AgentState.Working or AgentState.Waiting))
+    bool Quiet(bool asked) => _hub.Requests.Count == 0 && !_night.On && _hub.Timers.All(t => t.Rang && asked) && _power == null && _hub.Jobs.Values.All(j => j.Phase != Phase.Running || j.Elsewhere) && _hub.Sessions.Values.All(s => s.State is not (AgentState.Working or AgentState.Waiting) || s.On.Length > 0)
         && (asked || !_host.View.Open && !_full && (_settings == null || _settings.HasExited) && !AnyFullscreen());
 
     void RegisterOpenKey(bool on) { Win.UnregisterHotKey(_host.Input, 1); if (on) Win.RegisterHotKey(_host.Input, 1, 0x4003, 'M'); }
@@ -302,11 +303,15 @@ sealed class App : IActions
     /// <summary>Remembers what finished, and tells the phone if nobody is here to see it.</summary>
     void Note(string key, string text, Phase p)
     {
-        if (p == Phase.Running || key is "media" or "away" or "scene" or "update" or "send" || key.StartsWith("note:")) return; bool bad = p == Phase.Failed; Job? j = key.StartsWith("job:") ? _hub.Jobs.GetValueOrDefault(key[4..]) : null; if (j is { Icon: "scene" or "update" }) return;
+        if (p == Phase.Running || key is "media" or "away" or "scene" or "update" or "send" || key.StartsWith("note:")) return; bool bad = p == Phase.Failed; Job? j = key.StartsWith("job:") ? _hub.Jobs.GetValueOrDefault(key[4..]) : null; if (j is { Icon: "scene" or "update" } || j != null && bad && _night.TriesAgain(j.Id)) return;
         string detail = j == null ? "" : bad ? j.Detail : "Took " + Fmt.Took(j.Elapsed);
         _away.Add(new() { Title = text, Detail = detail, Failed = bad, Icon = j?.Icon ?? (key == "agents" ? "agents" : "timer"), Key = j?.Id ?? key });
-        if (_away.Gone || _set.PhoneAlways) _phone.Notify((j != null ? "A job" : key == "agents" ? "A coding agent" : "Your timer") + (bad ? " failed" : j == null && key != "agents" ? " is up" : " finished") + (j != null && !bad ? $" after {Fmt.Took(j.Elapsed)}" : ""), detail.Length > 0 ? $"{text}. {detail}" : text, false, bad);
+        if (key == "queue" || j != null && !bad && _night.Owns(j.Id)) return; // the queue sends one notice at its end, and one for what fails
+        Out((j != null ? "A job" : key == "agents" ? "A coding agent" : "Your timer") + (bad ? " failed" : j == null && key != "agents" ? " is up" : " finished") + (j != null && !bad ? $" after {Fmt.Took(j.Elapsed)}" : ""), detail.Length > 0 ? $"{text}. {detail}" : text, false, bad, j);
     }
+
+    /// <summary>To the phone and to the chats, each only if it is switched on, and while somebody is here only if asked for.</summary>
+    void Out(string plain, string named, bool urgent, bool bad, Job? j = null) { if (_away.Gone || _set.PhoneAlways) _phone.Notify(plain, named, urgent, bad, j?.Preview ?? "", j != null && bad && !j.Elsewhere && Pickup.Plan(j.Again, j.Frame).Go != null ? () => _hub.Post(() => { if (_hub.Jobs.GetValueOrDefault(j.Id) == j && j.Phase == Phase.Failed) { Log.Write("run again from the phone"); Failed(j, "again"); } }) : null, () => j?.Phase == Phase.Failed); _chat.Tell(plain, named, _away.Gone); }
 
     void AndThen(Job j)
     {
@@ -315,15 +320,17 @@ sealed class App : IActions
         {
             case "open" when ok: var path = j.OpenPath.Length > 0 ? j.OpenPath : j.Preview; if (path.Length > 0) try { Then.Open(path); } catch (System.ComponentModel.Win32Exception e) { Log.Write("open: " + e.Message); } break;
             // These hold even if it failed: you asked for the PC to be off by the time you are asleep. There is a minute to say no.
-            case "sleep" or "shutdown": bool off = j.Then == "shutdown"; if (_power == null) _power = (_hub.StartTimer(TimeSpan.FromSeconds(_test ? 3 : 60), off ? "Shutting down" : "Going to sleep"), off); break;
+            case "sleep" or "shutdown": PowerSoon(j.Then == "shutdown"); break;
+            case "queue" when ok: if (!_night.On) _night.Start(); break;
             case var t when ok && t.StartsWith("scene:"): SceneOpen(t[6..]); break;
         }
     }
+    void PowerSoon(bool off) => _power ??= (_hub.StartTimer(TimeSpan.FromSeconds(_test ? 3 : 60), off ? "Shutting down" : "Going to sleep"), off);
     void PowerTick()
     {
         if (_power is not { } p) return; if (!_hub.Timers.Contains(p.Timer)) { _power = null; return; } if (!p.Timer.Rang) return;
         // Something else you are waiting on is still going, so the PC stays up for it.
-        if (_hub.Jobs.Values.Any(j => j.Phase == Phase.Running) || _hub.Sessions.Values.Any(s => s.State == AgentState.Working)) { p.Timer.Rang = false; p.Timer.Ends = DateTime.UtcNow.AddSeconds(60); return; }
+        if (_night.On || _hub.Jobs.Values.Any(j => j.Phase == Phase.Running && !j.Elsewhere) || _hub.Sessions.Values.Any(s => s.State == AgentState.Working && s.On.Length == 0)) { p.Timer.Rang = false; p.Timer.Ends = DateTime.UtcNow.AddSeconds(60); return; }
         _power = null; _hub.Timers.Remove(p.Timer); _hub.Touch(); _leaving = p.Off; Reason(); Then.Power(p.Off);
     }
 
@@ -332,9 +339,30 @@ sealed class App : IActions
         nint m = Win.CreatePopupMenu(); var names = Scenes.Names(); uint On(string t) => j.Then == t ? 8u : 0;
         Win.AppendMenuW(m, 1, 0, "When it is done"); Win.AppendMenuW(m, On(""), 1, "Do nothing"); Win.AppendMenuW(m, On("open"), 2, "Open the result"); Win.AppendMenuW(m, 0x800, 0, null);
         for (int i = 0; i < names.Count && i < 50; i++) Win.AppendMenuW(m, On("scene:" + names[i]), 10 + i, "Open the scene " + names[i]); if (names.Count > 0) Win.AppendMenuW(m, 0x800, 0, null);
+        if (_night.Waiting > 0) { Win.AppendMenuW(m, On("queue"), 5, $"Start the queue ({_night.Waiting} waiting)"); Win.AppendMenuW(m, 0x800, 0, null); }
         Win.AppendMenuW(m, On("sleep"), 3, "Put the PC to sleep"); Win.AppendMenuW(m, On("shutdown"), 4, "Shut down the PC");
         Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input); int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m);
-        if (c == 0) return; j.Then = c switch { 2 => "open", 3 => "sleep", 4 => "shutdown", >= 10 => "scene:" + names[c - 10], _ => "" }; _hub.Touch();
+        if (c == 0) return; j.Then = c switch { 2 => "open", 3 => "sleep", 4 => "shutdown", 5 => "queue", >= 10 => "scene:" + names[c - 10], _ => "" }; _hub.Touch();
+    }
+    /// <summary>Asks whoever runs this to end it. Our own helper listens for a signal, so that it happens at once; others hear it in the answer to their next message.</summary>
+    public void Stop(Job j)
+    {
+        if (!j.CanStop || j.Phase != Phase.Running) return; if (j.Watched) { _until.Forget(j.Id); _hub.Forget(j.Id); return; } _night.Stopped(j.Id); j.Stopping = true; j.Detail = "Stopping"; Log.Write("asked to stop: " + j.Id); if (_machines.StopJob(j.Id)) { _hub.Touch(); return; }
+        if (j.Id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') && EventWaitHandle.TryOpenExisting(@"Local\Finishbell-stop-" + j.Id, out var bell)) using (bell) bell.Set(); _hub.Touch();
+    }
+    /// <summary>A failed job: take its words elsewhere, let an agent on this PC look at it, or try again.</summary>
+    public void FailedMenu(Job j)
+    {
+        nint m = Win.CreatePopupMenu(); var agents = Fix.Dir(j).Length > 0 ? Fix.Agents() : []; var (label, go) = Pickup.Plan(j.Again, j.Frame);
+        if (j.LogTail.Length > 0) Win.AppendMenuW(m, 0, 1, "Copy the output"); Win.AppendMenuW(m, 0, 2, "Copy everything, to paste into an AI chat");
+        string place = Path.GetFileName(Fix.Dir(j).TrimEnd('\\')) is { Length: > 0 } f ? f.Replace("&", "&&") : Fix.Dir(j); if (agents.Count > 0) Win.AppendMenuW(m, 0x800, 0, null); for (int i = 0; i < agents.Count; i++) Win.AppendMenuW(m, 0, 10 + i, "Ask " + (agents[i] == "claude" ? "Claude Code" : Names.Agent(agents[i])) + " in " + place);
+        if (go != null) { Win.AppendMenuW(m, 0x800, 0, null); Win.AppendMenuW(m, 0, 3, label == "Continue" ? $"Go on from frame {j.Frame}" : label); }
+        Win.GetCursorPos(out var p); Win.SetForegroundWindow(_host.Input); int c = Win.TrackPopupMenuEx(m, 0x100 | 0x80, p.X, p.Y, _host.Input, 0); Win.DestroyMenu(m); if (c != 0) Failed(j, c >= 10 ? agents[c - 10] : c == 1 ? "copy" : c == 2 ? "story" : "again");
+    }
+    string? Failed(Job j, string what)
+    {
+        string? no = null; if (what is "copy" or "story") { Copy(what == "copy" ? j.LogTail : Fix.Story(j)); _host.View.Announce("job:" + j.Id, "Copied", Phase.Done, 1.4); return null; }
+        if (what == "again") { if (Pickup.Plan(j.Again, j.Frame).Go is { } go) go(); else no = "Its folder is gone"; } else no = _fix.Ask(j, what); if (no != null) _host.View.Announce("fix", no, Phase.Failed); else { j.Seen = true; _host.Close(); _hub.Touch(); } return no;
     }
     public void MissedSeen() => _away.Clear();
     readonly Widget _widget;
@@ -360,7 +388,7 @@ sealed class App : IActions
         }
         if (f.Sort == Sort.Sum) { Clip.Set(_host.Input, f.What.Replace(System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator, "")); _host.Close(); _host.View.Announce("note:find", "Copied " + f.What, Phase.Done, 2); return; }
         if (how == How.Shelf) { _host.Close(); _shelf.Put(f.What); _host.OpenCard(true, "note:" + Shelf.Key); return; } if (how == How.Phone) { _host.Close(); if (_send.Start([f.What]) is { } no) _host.View.Announce("send", no, Phase.Failed); return; }
-        if (!f.IsFile && how == How.Show) how = How.Open; _find.Chose(f); if (_test && Environment.GetEnvironmentVariable("FINISHBELL_KEYBOARD") != "1") { Log.Write($"chose {how} {f.Id}"); if (f.Sort is not (Sort.Do or Sort.Window)) { _host.Close(); return; } }
+        if (f.Window != 0 && how == How.Show) { Watch(f.Window); return; } if (!f.IsFile && how == How.Show) how = How.Open; _find.Chose(f); if (_test && Environment.GetEnvironmentVariable("FINISHBELL_KEYBOARD") != "1") { Log.Write($"chose {how} {f.Id}"); if (f.Sort is not (Sort.Do or Sort.Window)) { _host.Close(); return; } }
         // What is opened now may come to the front, which Windows only lets the program somebody is using decide.
         Win.AllowSetForegroundWindow(-1); if (f.Go != null) { if (f.Sort == Sort.Window) f.Go(); _host.Close(false); if (f.Sort != Sort.Window) f.Go(); return; } _host.Close(false);
         Scenes.Sta(() =>
@@ -371,12 +399,20 @@ sealed class App : IActions
         }).ContinueWith(t => { if (t.Exception != null) Log.Write("open: " + t.Exception.InnerException!.Message); });
     }
 
+    /// <summary>Follows a window until it has finished what it is doing.</summary>
+    public void Watch(nint w)
+    {
+        _host.Close(); uint pid = PidOf(w); if (_until.Start(pid, w) is { } no) _host.View.Announce("watch", no, Phase.Failed, 4); else _host.View.Announce("watch", "You will hear when it is done", Phase.Done, 2.5);
+    }
+
     /// <summary>What can be done straight from the search.</summary>
     List<Deed> Deeds()
     {
         var l = new List<Deed> { new("settings", "Finishbell settings", "options preferences", "\uE713", "Opens its settings", () => OpenSettings()), new("leave", "Can I leave?", "check running", "\uE7E8", "Says what is still running", LeaveCheck), new("mute", _audio.Off ? "Unmute the sound" : "Mute the sound", "volume silent quiet unmute", "\uE74F", "Of this PC", () => Key(10)), new("lock", "Lock the PC", "sign screen", "\uE72E", "Asks for your password again", () => LockWorkStation()), new("sleep", "Put the PC to sleep", "suspend standby", "\uE708", "Wakes up where you left off", () => Then.Power(false)), new("bin", "Recycle Bin", "trash deleted files", "\uE74D", "Opens it", () => Shell("shell:RecycleBinFolder")), new("snip", "Take a screenshot", "snip capture screen picture", "\uE722", "Windows' own tool", () => Shell("ms-screenclip:")), new("tasks", "Task Manager", "processes end task cpu", "\uE9D9", "Opens it", () => Shell("taskmgr.exe")), new("awake", _awake.Until != null ? "Let the PC sleep again" : "Keep the PC awake", "stay awake caffeine sleep", "\uEC46", _awake.Until != null ? "As usual" : "Until you switch it off", () => _awake.Until = _awake.Until != null ? null : DateTime.MaxValue) };
+        if (Apps.Open().FirstOrDefault(w => w.App.Length > 0 && !w.App.Equals("explorer", StringComparison.OrdinalIgnoreCase)) is { Window: not 0 } top) l.Add(new("watch", $"Tell me when {Hub.Clip(Until.Short(top.Title, top.App), 40)} is done", "wait finished notify follow window ready", "\uEA8F", "The window you were in", () => Watch(top.Window)));
         l.Add(new("mutebell", Muted ? "Unmute notification sounds" : "Mute notification sounds", "finishbell silent quiet", "\uE7ED", Muted ? "" : "For 1 hour", () => { _set.Muted = Muted ? null : DateTime.UtcNow.AddHours(1); Apply(); }));
         if (_set.Send) l.Add(new("phone", "Send to or from your phone", "share transfer qr code", "\uE8EA", "Shows a code to scan", () => { if (_send.Start() is { } no) _host.View.Announce("send", no, Phase.Failed); else _host.OpenCard(true, "send"); }));
+        if (_set.Phone) l.Add(new("ring", "Ring my phone", "find lost where phone", "\uEA8F", "As loud as a notice can be", () => _ = _phone.Ring().ContinueWith(t => _hub.Post(() => _host.View.Announce("send", t.Result ?? "Your phone should ring now", t.Result == null ? Phase.Done : Phase.Failed)))));
         if (_hub.Media is { } song) { l.Add(new("play", song.Playing ? "Pause the music" : "Play the music", "media resume stop", song.Playing ? "\uE769" : "\uE768", song.Title, MediaToggle)); l.Add(new("next", "Next song", "skip media music", "\uE893", "", MediaNext)); l.Add(new("prev", "Previous song", "back media music", "\uE892", "", MediaPrev)); }
         foreach (var n in _scenes) l.Add(new("scene:" + n, (n == _scene ? "Close " : "Open ") + n, "scene windows " + n, "\uE737", "Scene", () => { if (n == _scene) SceneClose(); else SceneOpen(n); })); l.Add(new("scenesave", "Save these windows as a scene", "arrangement layout", "\uE74E", "Scene", SceneSave)); return l;
     }
@@ -468,9 +504,10 @@ sealed class App : IActions
                 case ("POST", "/v1/statusline"): _agents.ClaudeStatus(r.Body); return (200, null);
                 case ("POST", "/v1/activities"):
                     string id = Hub.Str(r.Body, "id") ?? Guid.NewGuid().ToString("n")[..8]; if (id.Length > 100) return (400, null);
-                    await OnUi(() => _hub.Upsert(id, r.Body)); return (200, new JsonObject { ["id"] = id });
+                    bool stop = await OnUi(() => _hub.Upsert(id, r.Body).Stopping); var back = new JsonObject { ["id"] = id }; if (stop) back["stop"] = true; return (200, back);
                 case ("GET", "/v1/activities"):
-                    return (200, await OnUi(() => new JsonArray([.. _hub.Jobs.Values.Select(j => (JsonNode)new JsonObject { ["id"] = j.Id, ["then"] = j.Then, ["open"] = j.OpenPath, ["title"] = j.Title, ["detail"] = j.Detail, ["progress"] = j.Progress, ["state"] = j.Phase.ToString().ToLowerInvariant(), ["remaining"] = j.Remaining, ["usual"] = j.Usual?.Seconds, ["note"] = j.Note, ["tab"] = j.Tab, ["icon"] = j.Icon, ["link"] = j.Link, ["preview"] = j.Preview })])));
+                    return (200, await OnUi(() => new JsonArray([.. _hub.Jobs.Values.Select(j => (JsonNode)new JsonObject { ["id"] = j.Id, ["then"] = j.Then, ["open"] = j.OpenPath, ["title"] = j.Title, ["detail"] = j.Detail, ["progress"] = j.Progress, ["state"] = j.Phase.ToString().ToLowerInvariant(), ["remaining"] = j.Remaining, ["usual"] = j.Usual?.Seconds, ["note"] = j.Note, ["tab"] = j.Tab, ["icon"] = j.Icon, ["link"] = j.Link, ["preview"] = j.Preview, ["canStop"] = j.CanStop })])));
+                case ("POST", var p) when p.StartsWith("/v1/activities/") && p.EndsWith("/stop"): return await OnUi(() => { if (_hub.Jobs.GetValueOrDefault(Uri.UnescapeDataString(p[15..^5])) is not { CanStop: true, Phase: Phase.Running } j) return (404, (JsonNode?)null); Stop(j); return (200, null); });
                 case ("DELETE", var p) when p.StartsWith("/v1/activities/"): await OnUi(() => _hub.Forget(Uri.UnescapeDataString(p[15..]))); return (200, null);
                 case ("POST", "/v1/timer"):
                     double sec = Hub.Num(r.Body, "seconds") ?? 0; if (sec is < 1 or > 86400) return (400, null);
@@ -488,9 +525,23 @@ sealed class App : IActions
                     return (200, await OnUi(() => { if (Hub.Num(r.Body, "remove") is { } at) _calendars.Remove((int)at); return _calendars.List(); }));
                 case ("POST", "/v1/send"):
                     return await OnUi(() => { if (Hub.Str(r.Body, "op") == "end") { _send.Stop(); return (200, (JsonNode?)null); } var no = _send.Start((r.Body["files"] as JsonArray)?.Select(f => f?.ToString() ?? ""), Hub.Str(r.Body, "text")); return _send.Now == null ? (409, new JsonObject { ["error"] = no }) : (200, new JsonObject { ["url"] = _send.Now.Url, ["problem"] = no }); });
+                case ("POST", "/v1/watch"):
+                    string named = Hub.Clip(Hub.Str(r.Body, "title"), 80) ?? ""; var refused = await OnUi(() => _until.Start((uint)(Hub.Num(r.Body, "pid") ?? 0), (nint)(Hub.Num(r.Body, "window") ?? 0), named, Hub.Str(r.Body, "then") ?? "")); return refused == null ? (200, null) : (409, new JsonObject { ["error"] = refused });
+                case ("GET", "/v1/machines"): return (200, await OnUi(() => (JsonNode)new JsonObject { ["machines"] = _machines.Json(), ["hosts"] = Machines.Hosts(), ["linux"] = new JsonArray([.. WslLink.Names().Select(x => (JsonNode)x!)]) }));
+                case ("POST", "/v1/machines"): { var no = await _machines.Do(r.Body, OnUi); return no != null ? (409, new JsonObject { ["error"] = no }) : (200, await OnUi(() => (JsonNode)new JsonObject { ["machines"] = _machines.Json() })); }
+                case ("GET", "/v1/recipes"): return (200, _recipes.Json());
+                case ("POST", "/v1/recipes"):
+                    if (Hub.Str(r.Body, "op") == "guide") { string g = Recipes.Guide(); if (g.Length == 0) return (404, null); await OnUi(() => { Copy("Write a recipe for Finishbell by the guide below. Ask me which app it is for, and for its window title while it works or a few lines from its log. Answer with the JSON file only.\n\n" + g); return 0; }); return (200, new JsonObject()); }
+                    return Hub.Str(r.Body, "recipe") is { Length: > 0 } rt ? (200, Recipes.Try(rt, Hub.Str(r.Body, "log"), r.Body["titles"] is JsonArray ts ? [.. ts.Select(x => x?.ToString() ?? "")] : [])) : (400, null);
+                case ("GET", "/v1/queue"): return (200, await OnUi(_night.Json));
+                case ("POST", "/v1/queue"): return await OnUi(() => _night.Do(r.Body) is { } no ? (409, (JsonNode?)new JsonObject { ["error"] = no }) : (200, _night.Json()));
+                case ("POST", "/v1/chat"):
+                    string kind = Hub.Str(r.Body, "kind") ?? ""; if (Hub.Str(r.Body, "op") == "remove") { _chat.Remove(kind); return (200, _chat.List()); }
+                    return (Hub.Str(r.Body, "op") == "test" ? await _chat.Test(kind) : await _chat.Set(kind, Hub.Str(r.Body, "key") ?? "")) is { } nope ? (409, new JsonObject { ["error"] = nope }) : (200, _chat.List());
                 case ("GET", "/v1/week"): return (200, await OnUi(_week.Report));
                 case ("GET", "/v1/scenes"): return (200, await OnUi(ScenesJson));
                 case ("POST", "/v1/scenes"): return await SceneCall(r.Body);
+                case ("POST", "/v1/phone/ring"): return await _phone.Ring() is { } deaf ? (409, new JsonObject { ["error"] = deaf }) : (200, null);
                 case ("POST", "/v1/phone/test"): return await _phone.Send("This is what a notice looks like.") is { } bad ? (409, new JsonObject { ["error"] = bad }) : (200, null);
                 case ("POST", "/v1/browser"): return (await OnUi(() => _browsers.Take(r.Body)), null);
                 case ("POST", "/v1/browser/next"): return (200, await _browsers.Next(Hub.Str(r.Body, "host") ?? "", r.Gone));
@@ -498,6 +549,10 @@ sealed class App : IActions
                 case ("POST", "/v1/awake"): await OnUi(() => { double h = Hub.Num(r.Body, "hours") ?? 0; _awake.Until = h <= 0 ? null : h >= 1000 ? DateTime.MaxValue : DateTime.UtcNow.AddHours(h); _awake.Tick(); return 0; }); return (200, new JsonObject { ["on"] = _awake.On });
                 case ("GET", "/v1/bars") when _test: { var t = Stopwatch.StartNew(); var a = new JsonArray([.. Taskbar.Read().Select(b => (JsonNode)new JsonObject { ["app"] = b.App, ["name"] = b.Name, ["value"] = b.Value })]); return (200, new JsonObject { ["bars"] = a, ["ms"] = t.Elapsed.TotalMilliseconds }); }
                 case ("POST", "/v1/test") when _test:
+                    if (Hub.Str(r.Body, "failed") is { } fj) return (200, await OnUi(() => { var x = _hub.Jobs[fj]; string what = Hub.Str(r.Body, "what") ?? ""; return (JsonNode)new JsonObject { ["problem"] = what.Length > 0 ? Failed(x, what) : null, ["story"] = Fix.Story(x), ["ran"] = _fix.Last, ["agents"] = new JsonArray([.. Fix.Agents().Select(a => (JsonNode)a!)]), ["log"] = x.LogTail.Length }; }));
+                    if (Hub.Str(r.Body, "learnt") is { } lp) { Until.Learnt(lp, Hub.Num(r.Body, "pause") ?? 0); return (200, new JsonObject()); }
+                    if (Hub.Str(r.Body, "trace") is { } tr) return (200, new JsonObject { ["trace"] = _until.Trace(tr) });
+                    if (r.Body["judge"] is JsonArray runs) return (200, new JsonArray([.. runs.OfType<JsonArray>().Select(x => { var q = new Services.Quiet(); int at = -1, i = 0; foreach (var s in x.OfType<JsonArray>()) { double D(int k) => s[k] is JsonValue v && v.TryGetValue(out double d) ? d : 0; bool B(int k) => s.Count > k && s[k] is JsonValue v && v.TryGetValue(out bool d) && d; if (q.Step(new(D(0), D(1), D(2), B(3), s.Count > 4 && s[4] != null ? D(4) : null, B(5), B(7)), s.Count > 6 ? D(6) : 1) == Services.Quiet.Say.Done) { at = i; break; } i++; } return (JsonNode)new JsonArray(at, Math.Round(q.Needs), Math.Round(q.Lull), Math.Round(q.Worked), q.Sure); })]));
                     if (Hub.Str(r.Body, "crash") != null) { new Thread(() => throw new InvalidOperationException("test crash")).Start(); }
                     if (r.Body["widget"] is JsonObject card) return (200, await OnUi(() => { if (Hub.Num(card, "x") is { } wx && Hub.Num(card, "y") is { } wy) { _widget.PutAt((int)wx, (int)wy); _widget.Refresh(_full); } var a = _widget.At; return (JsonNode)new JsonObject { ["shown"] = _widget.Shown, ["window"] = (long)_widget.Window, ["says"] = _widget.Said, ["at"] = new JsonArray(a.L, a.T, a.R, a.B), ["from"] = new JsonArray(_set.WidgetDisplay, _set.WidgetX, _set.WidgetY, _set.WidgetRight, _set.WidgetBottom) }; }));
                     if (r.Body["risk"] is JsonArray risks) return (200, new JsonArray([.. risks.OfType<JsonObject>().Select(x => Risk.Of(Hub.Str(x, "tool") ?? "Bash", x["input"] as JsonObject ?? new() { ["command"] = Hub.Str(x, "command") }, Hub.Str(x, "cwd") ?? @"D:\work\shop") is { } k ? (JsonNode)new JsonObject { ["level"] = k.Level, ["line"] = k.Line } : null)]));
@@ -538,7 +593,7 @@ sealed class App : IActions
     {
         var o = (JsonObject)JsonSerializer.SerializeToNode(_set, Json.Default.Settings)!;
         o["autoStart"] = AutoStart; o["updates"] = _updates.Status(); o["connections"] = Connect.Status(); o["version"] = typeof(App).Assembly.GetName().Version!.ToString(3);
-        o["displays"] = new JsonArray([.. Host.MonitorNames().Select(m => (JsonNode)new JsonObject { ["id"] = m.Id, ["label"] = m.Label })]); o["phoneLinks"] = _live.Links(); o["phoneProblem"] = _live.Problem; o["calendars"] = _calendars.List(); o["searchTaken"] = _searchTaken; o["searchCount"] = _names.Count; o["dataFolder"] = Settings.Data; o["dataElsewhere"] = DataFolder.Elsewhere; o["dataProblem"] = DataFolder.Problem; o["hasBattery"] = _awake.Battery() != null; o["volumeTaken"] = _volumeTaken; o["sendTo"] = _send.Folder(); o["weatherNow"] = Sky is { } sky ? $"{sky.Title}  ·  {sky.Detail}" : null; return o;
+        o["displays"] = new JsonArray([.. Host.MonitorNames().Select(m => (JsonNode)new JsonObject { ["id"] = m.Id, ["label"] = m.Label })]); o["phoneLinks"] = _live.Links(); o["phoneProblem"] = _live.Problem; o["phones"] = new JsonArray([.. _live.Phones.Values.OrderByDescending(p => p.At).Take(6).Select(p => (JsonNode)new JsonArray(p.Name, Math.Round((DateTime.UtcNow - p.At).TotalSeconds)))]); o["calendars"] = _calendars.List(); o["chats"] = _chat.List(); o["searchTaken"] = _searchTaken; o["searchCount"] = _names.Count; o["dataFolder"] = Settings.Data; o["dataElsewhere"] = DataFolder.Elsewhere; o["dataProblem"] = DataFolder.Problem; o["hasBattery"] = _awake.Battery() != null; o["volumeTaken"] = _volumeTaken; o["sendTo"] = _send.Folder(); o["weatherNow"] = Sky is { } sky ? $"{sky.Title}  ·  {sky.Detail}" : null; return o;
     }
 
     void Merge(JsonObject b)
@@ -548,10 +603,10 @@ sealed class App : IActions
         var n = o.Deserialize(Json.Default.Settings)!;
         if (_set.CountWeek && !n.CountWeek) _week.Forget(); _set.CountWeek = n.CountWeek; _set.Display = n.Display; _set.Edge = n.Edge == "bottom" ? "bottom" : "top"; _set.Along = double.IsFinite(n.Along) ? Math.Clamp(n.Along, 0, 1) : 0.5; _set.OffsetY = Math.Clamp(n.OffsetY, 0, 60); _set.Idle = n.Idle; _set.HoverOpens = n.HoverOpens; _set.OpenOnRequest = n.OpenOnRequest; _set.WaitSeconds = Math.Clamp(n.WaitSeconds, 5, 570);
         _set.AskWhenAgentFocused = n.AskWhenAgentFocused; _set.HideInFullscreen = n.HideInFullscreen; _set.HideFromCapture = n.HideFromCapture; _set.Sounds = n.Sounds; _set.Muted = MuteEnd(n.Muted); if (Chime.Known(n.Sound)) _set.Sound = n.Sound; _set.Hotkeys = n.Hotkeys; _set.Media = n.Media; _set.ScrollVolume = n.ScrollVolume;
-        _set.TrackAfterSeconds = Math.Clamp(n.TrackAfterSeconds, 1, 3600); _set.WatchApps = n.WatchApps; _set.WatchDownloads = n.WatchDownloads; _set.WatchCloud = n.WatchCloud; _set.WatchInstalls = n.WatchInstalls; _set.Github = n.Github; _set.UpdateAuto = n.UpdateAuto && n.UpdateCheck; _set.UpdateCheck = n.UpdateCheck; _set.Lyrics = n.Lyrics; _set.LyricsPill = n.LyricsPill; _lyrics.Follow(); _set.Away = n.Away; if (_set.LearnTimes && !n.LearnTimes) _hub.Usual.Clear(); _set.LearnTimes = _hub.Usual.On = n.LearnTimes; _set.AwayMinutes = Math.Clamp(n.AwayMinutes, 1, 120);
-        _set.PhoneNames = n.PhoneNames; _set.PhoneAlways = n.PhoneAlways; _set.PhoneAnswer = n.PhoneAnswer; if (Phone.ValidServer(n.PhoneServer.Trim())) _set.PhoneServer = n.PhoneServer.Trim().TrimEnd('/'); _set.Phone = n.Phone;
+        _set.TrackAfterSeconds = Math.Clamp(n.TrackAfterSeconds, 1, 3600); _set.WatchApps = n.WatchApps; _set.RecipesOff = [.. n.RecipesOff.Where(x => x is { Length: > 0 and < 100 }).Distinct().Take(300)]; _set.WatchDownloads = n.WatchDownloads; _set.WatchCloud = n.WatchCloud; _set.WatchInstalls = n.WatchInstalls; _set.Github = n.Github; _set.UpdateAuto = n.UpdateAuto && n.UpdateCheck; _set.UpdateCheck = n.UpdateCheck; _set.Lyrics = n.Lyrics; _set.LyricsPill = n.LyricsPill; _lyrics.Follow(); _set.Away = n.Away; if (_set.LearnTimes && !n.LearnTimes) _hub.Usual.Clear(); _set.LearnTimes = _hub.Usual.On = n.LearnTimes; _set.AwayMinutes = Math.Clamp(n.AwayMinutes, 1, 120);
+        _set.Chat = n.Chat; _set.ChatNames = n.ChatNames; _set.ChatAlways = n.ChatAlways; _set.PhoneNames = n.PhoneNames; _set.PhoneAlways = n.PhoneAlways; _set.PhoneAnswer = n.PhoneAnswer; _set.PhoneProgress = n.PhoneProgress; _set.PhoneButtons = n.PhoneButtons; _set.PhonePicture = n.PhonePicture; if (Phone.ValidServer(n.PhoneServer.Trim())) _set.PhoneServer = n.PhoneServer.Trim().TrimEnd('/'); _set.Phone = n.Phone;
         if (n.PhoneTopic.Length >= 12 && n.PhoneTopic.Length <= 64 && n.PhoneTopic.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) _set.PhoneTopic = n.PhoneTopic; if (_set.Phone && _set.PhoneTopic.Length == 0 || n.PhoneTopic == "new") _set.PhoneTopic = Phone.NewTopic();
-        _set.PhoneView = n.PhoneView; if (n.PhoneViewKey == "new" || n.PhoneView && _set.PhoneViewKey.Length < 20) _set.PhoneViewKey = Live.NewKey(); _live.Follow(); _set.Shelf = n.Shelf; _shelf.Follow();
+        _set.PhoneView = n.PhoneView; _set.PhoneDo = n.PhoneDo; _set.PhoneAgents = n.PhoneAgents; _set.PhoneScreen = n.PhoneScreen; _set.PhoneKeys = n.PhoneKeys; if (Hub.Str(b, "phoneViewKey") == "new") _live.Renew(); _live.Follow(); _set.Shelf = n.Shelf; _shelf.Follow();
         _set.KeepAwake = n.KeepAwake; _set.AwakeBattery = n.AwakeBattery <= 0 ? 0 : Math.Clamp(n.AwakeBattery, 10, 90); _set.AwakeLid = n.AwakeLid; _set.WarnTrouble = n.WarnTrouble; _set.WarnShutdown = n.WarnShutdown; _set.Pickup = n.Pickup; _set.WatchStuck = n.WatchStuck; _set.StuckMinutes = Math.Clamp(n.StuckMinutes, 2, 240); _set.ExplainRisk = n.ExplainRisk; _set.ResumeLimits = n.ResumeLimits;
         _set.HomeClock = n.HomeClock; _set.HomeDate = n.HomeDate; _set.HomeBattery = n.HomeBattery; _set.HomeTimers = n.HomeTimers; _set.HomeScenes = n.HomeScenes; _set.Calendar = n.Calendar; _set.CalendarHours = Math.Clamp(n.CalendarHours, 1, 24 * 7); _set.CalendarCount = Math.Clamp(n.CalendarCount, 1, 3);
         _set.Weather = n.Weather; _set.WeatherBusy = n.WeatherBusy; _set.Widget = n.Widget; _set.WidgetWeather = n.WidgetWeather; _set.WidgetTime = n.WidgetTime; _set.WidgetEvents = n.WidgetEvents; _set.WidgetOnTop = n.WidgetOnTop; _set.WeatherName = Hub.Clip(n.WeatherName.Trim(), 60)!; _set.WeatherLat = double.IsFinite(n.WeatherLat) ? Math.Clamp(n.WeatherLat, -90, 90) : 0; _set.WeatherLon = double.IsFinite(n.WeatherLon) ? Math.Clamp(n.WeatherLon, -180, 180) : 0; _set.WeatherUnit = n.WeatherUnit is "c" or "f" ? n.WeatherUnit : "auto"; _weather.Follow();

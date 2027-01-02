@@ -22,8 +22,37 @@ The same list is in Settings > Features, with what is switched on for you.
 | HandBrake | Running, percentage, done, failed |
 | OBS | Recording, streaming, a warning about lost frames |
 | File copies, 7-Zip, WinRAR | Progress from the window title |
+| Any window you choose | "Tell me when it is done": right-click the island or the tray icon, press Ctrl+Enter on a window in the search, or type `finishbell attach name`. It watches how much the program works, and only speaks up after it clearly worked and then clearly stopped |
+| Something already running in a terminal | `finishbell attach`, with its name or number |
+| Epic Games downloads, qBittorrent | How far a game is, and when a torrent is done. Two [recipes](../addons/recipes/README.md): small text files that teach Finishbell another app. Write your own, or let an AI chat write one |
 | Time left for repeated work | "About 2 min left, usually 6 min" |
 | GitHub builds and deployments | How many are done, which one failed |
+
+On a job you can also:
+
+| | |
+| --- | --- |
+| Stop it | Asks the program to end as Ctrl+C would, and ends it only if it does not listen |
+| Copy what went wrong | The command, the folder and the end of the output, ready to paste anywhere. Passwords and keys it recognises are left out |
+| Have it fixed | Opens Claude Code, Codex, OpenCode, Gemini CLI or Qwen Code in that folder with the same text. It is told to explain first and to ask before it changes anything |
+| Run it again | In the same folder |
+
+In Windows Terminal, `finishbell <command>` also fills the taskbar button, for tools that do not do it themselves.
+
+## One after the other
+
+Settings > Queue, or `finishbell queue add <command>`. The commands run one by one: now, at a time, or once what is running now is through. Each can get another try if it fails, and at the end the PC can sleep or shut down. If you stop one by hand, the queue pauses. After a restart nothing goes on by itself.
+
+## Your other machines
+
+Settings > Machines. This PC asks them. None of them gets a way in.
+
+| | What you see |
+| --- | --- |
+| A server or Mac over SSH | Commands you start there with `~/.finishbell/finishbell run`, and Claude Code there, which you can allow or deny here. It uses the SSH that comes with Windows, and keys you already have |
+| Linux on this PC (WSL) | The same |
+| Another PC with Finishbell | What it is working on. Paste the link of its live page |
+| 3D printers | Klipper, OctoPrint, Prusa and Bambu Lab: how far, how long, paused, failed. Only looked at, never steered |
 
 ## Overnight
 
@@ -140,14 +169,30 @@ Off until you switch it on in Settings > Sending. Scan the code on the island wi
 
 Both have to be on the same network, and what you send is not encrypted on the way. Use it on networks you trust.
 
+## Your phone as a second island
+
+Settings > Away > Live page for my phone. Scan the code once, and put the page on the home screen if you like. It shows progress, time left, agents and the newest frame. Everything beyond looking has its own switch, and all of them are off at first:
+
+| | |
+| --- | --- |
+| Do things | Stop a job or run it again, choose what happens when it is done, timers, music and volume, the clipboard both ways, scenes, the queue, lock, stay awake, sleep, shut down |
+| Answer coding agents | The whole command, with Allow once and Deny |
+| Look at the screen | One picture when you ask for it. The island says that somebody looked |
+| Steer a presentation | Next, back, start, black, end |
+
+It can't run a command of its own, type, or open a file. What the phone and the PC say to each other is encrypted with the code you scanned, and a new phone is announced on the island. The page itself is loaded over plain HTTP, so somebody who controls the network could change it. Use it at home or over Tailscale, not in a café. It works as long as the phone reaches the PC, and nothing goes through a server.
+
 ## When it is done, and the rest
 
 | | |
 | --- | --- |
-| Then… | Open the result, open a scene, sleep or shut down, with a minute to cancel |
+| Then… | Open the result, open a scene, start the queue, sleep or shut down, with a minute to cancel |
 | While you were away | What finished, what failed, who is waiting |
-| Phone notices, allow or deny from the phone | Through ntfy or your own server. Set up by scanning a code |
-| Live page for the phone | Progress, agents and the latest frame, on your own network |
+| Phone notices | Through ntfy or your own server. Set up by scanning a code. If you like, also one quiet notice that says how far the work is, the finished picture, and buttons to stop a job or run it again |
+| Allow or deny from the phone | On the notice itself, also for questions with up to three choices |
+| Ring my phone | When you can't find it |
+| Discord, Slack, Telegram | The same notices, in a channel of yours or from your own bot |
+| Live page for the phone | See [Your phone as a second island](#your-phone-as-a-second-island) |
 | File shelf | Drop files on the island, drag them out or copy them |
 | Your week | A picture of how long the PC worked, to copy or save |
 | Position | Six places, or anywhere along the top or bottom of any screen with Ctrl and drag |
@@ -162,6 +207,10 @@ Both have to be on the same network, and what you send is not encrypted on the w
 - Spotify and other music players, and agents running inside Orca or T3 Code.
 - `aerender`, the After Effects command line.
 - A real sleep or shutdown at the end of a job, a real shutdown being held, and an agent going on by itself after a usage limit.
-- The live page with a real phone through the Windows firewall.
+- The live page with a real phone through the Windows firewall. It was tested in a phone-sized browser on the same PC.
+- The richer phone notices, and Discord, Slack and Telegram, with the real services. They were tested with stand-ins.
+- Real 3D printers. They were tested with stand-ins that answer as the makers' documentation says.
+- A real Linux machine, a Mac and WSL. SSH was tested with a real SSH server on Windows, WSL with a stand-in.
+- A second PC. It was tested with one PC that follows itself.
 - The pop-ups for brightness and the charger on a real laptop. They were tested with stand-ins.
 - Four of the rules that say what a command would do: download and run, encoded PowerShell, shadow copies, and switching Defender off. Their examples alone set off Windows Defender.

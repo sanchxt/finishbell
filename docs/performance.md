@@ -19,6 +19,8 @@ Animations are closed-form springs, so a movement can be interrupted at any poin
 
 On 29 December 2026 the version with overnight, browser and cloud support was measured beside the one before it, at the same time, on a PC busy with other work: 1.5% and 1.4% of one core on average over three rounds that ranged from 0.7% to 2.3%. The difference is smaller than the noise. The numbers below come from a quiet PC.
 
+On 2 January 2027 the version with machines, recipes and the queue was measured beside 0.4.1 in the same way, over two rounds of 16 seconds, counting processor cycles: 0.59% and 1.07% of one core, against 0.46% and 0.84%. Memory was 28 MB against 27 MB.
+
 | | Processor | Memory |
 | --- | --- | --- |
 | Nothing to show, 26 December | 0.10% of one core | 16 MB of its own (73 MB working set, which includes Windows libraries shared with other apps) |

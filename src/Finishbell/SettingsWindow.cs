@@ -84,6 +84,11 @@ static class SettingsWindow
             case "quit": await Api("POST", "/v1/quit", []); Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;
             case "copy": Clip.Set(_h, Hub.Str(body, "text") ?? ""); break;
             case "sound": if (Hub.Str(body, "name") is { } sound && Chime.Known(sound)) Chime.Play(sound, Hub.Str(body, "moment") switch { "ask" => Moment.Ask, "failed" => Moment.Failed, _ => Moment.Done }); break;
+            case "ring": return await Api("POST", "/v1/phone/ring", []);
+            case "machines": return body.Count == 0 ? await Api("GET", "/v1/machines") : await Api("POST", "/v1/machines", body);
+            case "recipes": return body.Count == 0 ? await Api("GET", "/v1/recipes") : await Api("POST", "/v1/recipes", body);
+            case "queue": return body.Count == 0 ? await Api("GET", "/v1/queue") : await Api("POST", "/v1/queue", body);
+            case "chat": return await Api("POST", "/v1/chat", body);
             case "places": return await Api("POST", "/v1/places", body);
             case "calendars": return await Api("POST", "/v1/calendars", body);
             case "search": return await Api("POST", Hub.Str(body, "op") switch { "forget" => "/v1/search/forget", "again" => "/v1/search/again", _ => "/v1/search" }, body);
@@ -94,7 +99,7 @@ static class SettingsWindow
                 if (Quiet) return new() { ["ok"] = true, ["data"] = new JsonObject { ["path"] = Environment.GetEnvironmentVariable("FINISHBELL_PICK") } }; // tests choose without a window
                 var pick = new Windows.Storage.Pickers.FolderPicker(); pick.FileTypeFilter.Add("*"); WinRT.Interop.InitializeWithWindow.Initialize(pick, _h); return new() { ["ok"] = true, ["data"] = new JsonObject { ["path"] = (await pick.PickSingleFolderAsync())?.Path } };
             case "folder":
-                string dir = Settings.Data; if (Hub.Str(body, "of") is "send" or "photos") { var all = (await Api("GET", "/v1/settings"))["data"]; dir = Hub.Str(all, Hub.Str(body, "of") == "photos" ? "sendPhotos" : "sendTo") is { Length: > 0 } sd ? sd : dir; try { Directory.CreateDirectory(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } }
+                string dir = Settings.Data; if (Hub.Str(body, "of") == "recipes") { try { Recipes.MakeFolder(); dir = Recipes.Own; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } } if (Hub.Str(body, "of") is "send" or "photos") { var all = (await Api("GET", "/v1/settings"))["data"]; dir = Hub.Str(all, Hub.Str(body, "of") == "photos" ? "sendPhotos" : "sendTo") is { Length: > 0 } sd ? sd : dir; try { Directory.CreateDirectory(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("settings: " + e.Message); } }
                 Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { dir } }); break;
             case "store": Process.Start(new ProcessStartInfo(Hub.Str(body, "of") == "firefox" ? Browsers.FirefoxStore : Browsers.ChromeStore) { UseShellExecute = true }); break;
             case "close": Win.PostMessageW(_h, Win.WM_CLOSE, 0, 0); break;

@@ -1,3 +1,4 @@
 # Bash stops at Windows line endings, whatever git is set to on the PC that clones this.
 *.sh text eol=lf
 *.bash text eol=lf
+addons/remote/finishbell text eol=lf

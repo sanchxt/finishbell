@@ -29,6 +29,7 @@ sealed class Resume(Hub hub, Settings set)
 
     public static void Open(Session s, string say = "")
     {
+        if (s.On.Length > 0) return; // its folder is not on this PC
         if (s is { Agent: "codex", Desktop: true } && Guid.TryParse(s.Id, out var g)) { Win.ShellExecuteW(0, null, $"codex://threads/{g}", null, null, 1); return; }
         if (s is { Agent: "claude", Desktop: true }) { Win.ShellExecuteW(0, null, "claude://", null, null, 1); return; } // its app has no link to one conversation
         if (Command(s.Agent, s.Id, say) is { } c && Directory.Exists(s.Cwd)) Pickup.Run(c, s.Cwd, "agent"); else if (Directory.Exists(s.Cwd)) Win.ShellExecuteW(0, null, s.Cwd, null, null, 1);
@@ -37,7 +38,7 @@ sealed class Resume(Hub hub, Settings set)
     /// <summary>Claude goes on by itself when the limit ends within a day, as long as its window stays open and the PC does not sleep through it.</summary>
     static bool Alone(Wait w) => w.Session.Agent == "claude" && w.At - DateTime.UtcNow < TimeSpan.FromHours(24);
     /// <summary>Codex, OpenCode, Gemini and Qwen stop for good. Kilo and Copilot try again on their own, so opening a second copy would only get in the way.</summary>
-    public static bool Can(Session s) => s.Agent is "codex" or "opencode" or "gemini" or "qwen" && !s.Desktop && Command(s.Agent, s.Id, Say) != null;
+    public static bool Can(Session s) => s.On.Length == 0 && s.Agent is "codex" or "opencode" or "gemini" or "qwen" && !s.Desktop && Command(s.Agent, s.Id, Say) != null;
     /// <summary>Someone goes on by itself soon, which a sleeping PC would miss.</summary>
     public bool Waiting => _waits.Values.Any(w => (w.Go || Alone(w)) && w.At - DateTime.UtcNow < TimeSpan.FromHours(12));
 

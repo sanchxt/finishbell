@@ -29,6 +29,8 @@ No account, no analytics, no cloud. It runs on your PC.
 - **Video exports** from Premiere Pro, Media Encoder, After Effects, DaVinci Resolve and HandBrake.
 - **Any command.** Put `finishbell` in front of it, or let it pick up long ones in PowerShell and Git Bash by itself.
 - **Downloads, installs, file copies, cloud uploads, OBS recordings** and builds on GitHub.
+- **Any other window.** Choose "Tell me when it is done", or [teach it the app](addons/recipes/README.md) with a small text file.
+- **Your other machines**: servers over SSH, WSL, a second PC and 3D printers.
 - **AI on your PC**: ComfyUI, training runs in Python, models from Ollama and Hugging Face.
 
 ```
@@ -38,11 +40,17 @@ finishbell timer 10m Tea
 ```
 
 **Looks after it overnight**
+- Runs a list of commands one after the other, now or tonight, with another try for the ones that fail.
 - Keeps the PC awake while something runs, and warns you early about a waiting restart, a full disk or a low battery.
 - After a restart, lists what was cut off, with a button to start it again. Blender goes on from the frame it was on.
 - Notices work that is stuck, or waiting for an answer in a window you can't see.
 - Opens the result, sleeps or shuts down when it is done.
-- Tells you what happened while you were away, on the PC or on your phone.
+- Tells you what happened while you were away: on the PC, on your phone, or in Discord, Slack or Telegram.
+- When something fails, copies what went wrong for you, or opens your coding agent with it.
+
+**Your phone as a second island**
+- Scan a code: progress, the newest frame and your agents, on your own network, with nothing to install.
+- If you allow it, also stop a job, answer an agent, set a timer, change the music, pass text both ways, look at the screen or send the PC to sleep.
 
 **Keeps up with coding agents**
 - Follows Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Kilo Code and others.
@@ -101,18 +109,20 @@ You can also [show your own scripts in the island](docs/api.md).
 
 ## Private, and light
 
-Out of the box the app makes no internet connections of its own. Six things do, and each is off until you switch it on:
+Out of the box the app makes no internet connections of its own. These do, and each is off until you switch it on:
 
 - **Phone notices** go through [ntfy](https://ntfy.sh) or a server of your own, and leave out file and project names unless you allow them. Answering from the phone is a separate switch, because the command itself then travels too.
+- **Discord, Slack or Telegram** get the same short notices if you connect one, also without names unless you allow them.
 - **GitHub builds** are asked for through your own `gh` program, only after you push.
 - **Lyrics** come from [lrclib.net](https://lrclib.net). The song's title, artist, album and length are sent there, for music apps only, never for browser tabs.
 - **Weather** comes from [Open-Meteo](https://open-meteo.com). Twice an hour it is asked about the town you chose, not about where you are.
 - **Your calendar** is read from the private link you paste, every 15 minutes, straight from Google, Outlook or wherever it lives. The link is kept encrypted on your PC.
+- **Your other machines** are asked straight from this PC, over SSH or your own network. Nothing goes through a service of ours.
 - **Updates**: once a day it can look for a new version. Nothing about you is sent, and only an update signed with the right key is installed. [How it works](docs/updates.md).
 
 **Search** works on your PC alone. The names and dates of your files are kept in a list in the app's data folder, and in memory only while you search. No file is opened for it. The last line can search the web: choosing it opens your browser, and nothing is sent while you type.
 
-The live page for the phone, and sending files to and from it, work between your PC and your phone on your own network, never through the internet. Both are off until you switch them on. They are not encrypted, so leave them off on networks you share with strangers.
+The live page for the phone, and sending files to and from it, work between your PC and your phone on your own network, never through the internet. Both are off until you switch them on. The live page is encrypted with the code you scan; the files you send are not. Leave both off on networks you share with strangers.
 
 At rest it uses less than 0.6% of one processor core and 24 MB of memory, [measured on one PC](docs/performance.md).
 
@@ -157,4 +167,4 @@ The Finishbell name and icon are not part of the license. Please give your own v
 
 ---
 
-Not affiliated with Apple, Anthropic, OpenAI, Google, GitHub, Cursor, Orca, OpenCode, Alibaba, Factory, Kilo Code, Adobe, Blackmagic Design, Valve, the OBS Project, the Blender Foundation, Epic Games, SideFX, Comfy Org, Ollama, Hugging Face or ntfy.
+Not affiliated with Apple, Anthropic, OpenAI, Google, GitHub, Cursor, Orca, OpenCode, Alibaba, Factory, Kilo Code, Adobe, Blackmagic Design, Valve, the OBS Project, the Blender Foundation, Epic Games, SideFX, Comfy Org, Ollama, Hugging Face, ntfy, Discord, Slack, Telegram, Bambu Lab, Prusa, OctoPrint or Klipper.

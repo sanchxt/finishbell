@@ -18,6 +18,12 @@ sealed class Job
     public double? Progress; public double? Eta;
     public Phase Phase; public bool Seen;
     public uint Pid; public nint Window;
+    /// <summary>Whoever sent this can end it when asked, and has been asked.</summary>
+    public bool CanStop, Stopping;
+    /// <summary>It runs on another machine, so nothing that happens to this PC can cut it off.</summary>
+    public bool Elsewhere => Id.StartsWith("on-", StringComparison.Ordinal);
+    /// <summary>A window somebody asked about, and whether its end is a judgement rather than something it said.</summary>
+    public bool Watched, Unsure;
     /// <summary>What it takes to start this again: a command and its folder, or a file to open.</summary>
     public JsonObject? Again; public int? Frame;
     /// <summary>The question it is stuck on, for example "Overwrite? [y/N]".</summary>
@@ -63,11 +69,12 @@ sealed class Job
 sealed class Session
 {
     public required string Id, Agent; // see Names.Agent
-    public string Cwd = "", Title = "", Doing = "", Last = "", Model = "", Host = "", Log = ""; // Host: the program whose window it lives in
+    public string Cwd = "", Title = "", Doing = "", Last = "", Model = "", Host = "", Log = "", On = ""; // Host: the program whose window it lives in; On: the other machine it runs on
     public AgentState State; public bool Seen = true, Desktop, Behind; // Behind: its turn is over, but something it started goes on
     public uint Pid; public nint Window;
     public DateTime Started = DateTime.UtcNow, Updated = DateTime.UtcNow, TurnStarted = DateTime.UtcNow;
-    public string Project => Cwd.Length == 0 ? AgentName : Path.GetFileName(Cwd.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : Cwd;
+    public string Project => On.Length > 0 ? $"{Folder} on {On}" : Folder;
+    string Folder => Cwd.Length == 0 ? AgentName : Path.GetFileName(Cwd.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : Cwd;
     public string AgentName => Names.Agent(Agent);
 }
 
@@ -204,7 +211,7 @@ sealed class Hub(Action<Action> post)
         j.Title = Clip(Str(o, "title"), 80) ?? j.Title;
         j.Detail = Clip(Str(o, "detail"), 120) ?? j.Detail;
         j.Icon = Str(o, "icon") ?? j.Icon;
-        j.LogTail = Clip(Str(o, "log"), 2000) ?? j.LogTail;
+        if (Str(o, "log") is { } lg) j.LogTail = lg.Length > 12000 ? "…" + lg[^11999..] : lg; // its end is what matters
         j.Note = Clip(Str(o, "note"), 120) ?? j.Note;
         if (Str(o, "link") is { } ln && Web(ln)) j.Link = ln;
         if (Str(o, "key") is { Length: > 0 } key && j.Key.Length == 0) { j.Key = Usual.Key(key); j.Usual = Usual.For(j.Key); }
@@ -215,6 +222,7 @@ sealed class Hub(Action<Action> post)
         if (o.ContainsKey("progress")) j.SetProgress(Num(o, "progress"));
         if (o.ContainsKey("eta")) j.Eta = Num(o, "eta");
         if (o["again"] is JsonObject ag) j.Again = (JsonObject)ag.DeepClone(); if (Num(o, "frame") is { } fr) j.Frame = (int)fr; if (Str(o, "asks") is { } q) j.Asks = Clip(q, 140)!; if (Str(o, "tab") is { Length: < 80 } tab) j.Tab = tab;
+        if (o["stop"] is JsonValue sv && sv.TryGetValue(out bool can)) j.CanStop = can;
         if (before != (j.Progress, j.Detail)) j.Moved = DateTime.UtcNow;
         if (Num(o, "pid") is { } pid) j.Pid = (uint)pid;
         if (Num(o, "window") is { } w) j.Window = (nint)w;
@@ -232,7 +240,7 @@ sealed class Hub(Action<Action> post)
     {
         j.Phase = p; j.Ended = DateTime.UtcNow; j.Eta = null;
         if (p == Phase.Done) { j.SetProgress(1); if (j.Key.Length > 0) Usual.Add(j.Key, j.Elapsed.TotalSeconds); }
-        Say("job:" + j.Id, p == Phase.Done ? j.Icon is "record" or "phone" ? j.Title : $"{j.Title} done" : $"{j.Title} failed", p);
+        Say("job:" + j.Id, p == Phase.Done ? j.Icon is "record" or "phone" ? j.Title : $"{j.Title} {(j.Unsure ? "looks done" : "done")}" : $"{j.Title} failed", p);
         Finished?.Invoke(j); Touch();
     }
 

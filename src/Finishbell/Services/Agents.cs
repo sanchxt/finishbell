@@ -49,7 +49,7 @@ sealed partial class Agents(Hub hub, Settings set, Func<bool> hidden)
     {
         if (name == "SessionEnd") { Drop(id, null); hub.Sessions.Remove(id); hub.Touch(); return null; }
         if (!hub.Sessions.TryGetValue(id, out var s)) hub.Sessions[id] = s = new Session { Id = id, Agent = agent };
-        s.Updated = DateTime.UtcNow; s.Cwd = Hub.Str(ev, "cwd") ?? s.Cwd; s.Model = Hub.Str(ev, "model") ?? s.Model;
+        s.Updated = DateTime.UtcNow; s.On = Hub.Str(env, "on") ?? s.On; s.Cwd = Hub.Str(ev, "cwd") ?? s.Cwd; s.Model = Hub.Str(ev, "model") ?? s.Model;
         WindowFinder.Locate(s, env); if (agent == "codex" && Hub.Str(ev, "transcript_path") is { } log && ev["agent_id"] == null) s.Log = log;
         string tool = Hub.Str(ev, "tool_name") ?? ""; var input = ev["tool_input"] as JsonObject;
         bool sub = ev["agent_id"] != null; if (name is "UserPromptSubmit" or "PreToolUse") Active?.Invoke(id);

@@ -28,6 +28,9 @@ def idle_seconds():
     class L(ctypes.Structure): _fields_ = [("cb", wintypes.UINT), ("t", wintypes.DWORD)]
     l = L(8, 0); u.GetLastInputInfo(ctypes.byref(l)); return (ctypes.windll.kernel32.GetTickCount() - l.t) / 1000
 import contextlib, subprocess
+def temp(suffix=""):
+    """A folder that is gone again when the test ends."""
+    import atexit, shutil, tempfile; d = tempfile.mkdtemp(suffix=suffix); atexit.register(shutil.rmtree, d, True); return d
 @contextlib.contextmanager
 def backdrop(w=700, h=640, style="grey"):
     s = state(); m, k = s["monitor"], s["scale"]; W, H = int(w*k), int(h*k); x = (m[0]+m[2]-W)//2

@@ -19,7 +19,7 @@ sealed class Awake(Hub hub, Settings set, Func<bool> answersByPhone)
 
     /// <summary>What would be lost by stopping now, in the order it should be named.</summary>
     public List<string> Work() => [.. hub.Jobs.Values.Where(Counts).OrderByDescending(j => j.Progress ?? 0).Select(j => j.Title), .. hub.Sessions.Values.Where(s => s.State == AgentState.Working).Select(s => $"{s.AgentName} in {s.Project}")];
-    static bool Counts(Job j) => j.Phase == Phase.Running && j.Icon is not ("scene" or "update");
+    static bool Counts(Job j) => j.Phase == Phase.Running && !j.Elsewhere && j.Icon is not ("scene" or "update");
     bool Busy => hub.Jobs.Values.Any(Counts) || hub.Sessions.Values.Any(s => s.State == AgentState.Working || s.State == AgentState.Waiting && answersByPhone()) || LimitEnds();
     /// <summary>An agent goes on by itself when its usage limit ends, and the PC has to be up for that.</summary>
     public Func<bool> LimitEnds = () => false;
@@ -118,7 +118,7 @@ static class Lid
 }
 
 /// <summary>Looks for what could stop the work before it is done: a waiting update, an empty battery, a full drive.</summary>
-sealed class Care(Hub hub, Settings set, Awake awake)
+sealed class Care(Hub hub, Settings set, Awake awake, Func<(int Waiting, string When)?> queue)
 {
     public sealed record Trouble(string Id, string Title, string Detail, string Button, Action? Do);
     static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
@@ -165,7 +165,7 @@ sealed class Care(Hub hub, Settings set, Awake awake)
 
     public void Tick()
     {
-        if (++_n % (Testing ? 2 : 30) != 0) return; bool long_ = hub.Jobs.Values.Any(j => j.Phase == Phase.Running && j.Icon is not ("scene" or "update") && j.Elapsed > TimeSpan.FromSeconds(Testing ? 2 : 120)) || hub.Sessions.Values.Any(s => s.State == AgentState.Working && DateTime.UtcNow - s.TurnStarted > TimeSpan.FromSeconds(Testing ? 2 : 120));
+        if (++_n % (Testing ? 2 : 30) != 0) return; bool long_ = hub.Jobs.Values.Any(j => j.Phase == Phase.Running && !j.Elsewhere && j.Icon is not ("scene" or "update") && j.Elapsed > TimeSpan.FromSeconds(Testing ? 2 : 120)) || hub.Sessions.Values.Any(s => s.State == AgentState.Working && DateTime.UtcNow - s.TurnStarted > TimeSpan.FromSeconds(Testing ? 2 : 120));
         if (!set.WarnTrouble || !long_) { if (!long_) { _told.Clear(); hub.Untell("trouble"); } return; }
         var l = Look(false); _told.RemoveWhere(id => l.All(t => t.Id != id)); var fresh = l.Where(t => _told.Add(t.Id)).ToList();
         bool shown = hub.Notices.Any(n => n.Key == "trouble"); if (l.Count == 0) { hub.Untell("trouble"); return; } if (fresh.Count == 0 && !shown) return; // dismissed: said once is enough
@@ -173,12 +173,14 @@ sealed class Care(Hub hub, Settings set, Awake awake)
     }
 
     /// <summary>The look before you leave: what runs, for how long, and whether it will get there.</summary>
-    public void Show()
+    public void Show() => hub.Tell(Say(), false);
+    public Notice Say()
     {
         var l = Look(true); var work = awake.Work(); var n = new Notice { Key = "check", Title = work.Count == 0 ? l.Count == 0 ? "Nothing is running" : "Nothing is running, but" : l.Count == 0 ? "All set, you can leave" : "Before you leave", Icon = l.Count == 0 ? "\uE73E" : "\uE7BA", Priority = 95, Dismiss = "Close" };
         if (work.Count > 0) { double left = hub.Jobs.Values.Where(j => j.Phase == Phase.Running).Select(j => j.Remaining ?? 0).DefaultIfEmpty().Max(); n.Rows.Add(new("work", work.Count == 1 ? $"{work[0]} is running" : $"{work[0]} and {work.Count - 1} more are running", left > 0 ? $"Ready at about {Fmt.At(left)}" : "")); }
+        if (queue() is { } q) n.Rows.Add(new("queue", q.Waiting == 1 ? "1 job in the queue" : $"{q.Waiting} jobs in the queue", q.When == "now" ? "One after the other" : "Starts " + q.When));
         if (awake.On) n.Rows.Add(new("awake", awake.Until == null ? "Stays awake until it is done" : awake.Until == DateTime.MaxValue ? "Stays awake until you say otherwise" : $"Stays awake until {awake.Until.Value.ToLocalTime():t}", "The screen can still turn off"));
-        n.With(l); hub.Tell(n, false);
+        return n.With(l);
     }
 }
 

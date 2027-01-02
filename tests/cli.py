@@ -3,7 +3,7 @@ import subprocess, sys, time, os, threading, tempfile
 from mw import *
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M = os.path.join(ROOT, r"src\Finishbell\bin\Debug\net10.0-windows10.0.22621.0\win-x64\bin\finishbell.exe")
-T = tempfile.mkdtemp()
+T = temp()
 subprocess.run(f'ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=30:d=60 -c:v libx264 -preset ultrafast "{T}\\in.mp4"', check=True)
 def w(n, t): p = os.path.join(T, n); open(p, "w").write(t); return p
 pct = w("pct.py", "import time\nfor i in range(0,101,10): print(f'\\rCompiling shaders {i}%', end='', flush=True); time.sleep(.25)\n")

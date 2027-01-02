@@ -12,7 +12,7 @@ namespace Finishbell.Services;
 /// a percentage in a window's title, a half-finished download, an encoder's own log. It reads and never touches.
 /// Runs on a quiet background thread and looks at a folder only after Windows says it changed.
 /// </summary>
-sealed partial class Watch(Hub hub, Settings set)
+sealed partial class Watch(Hub hub, Settings set, Until until, Recipes recipes)
 {
     [GeneratedRegex(@"(?<![\d.,])(100|\d{1,2})(?:[.,]\d+)?\s?%")] private static partial Regex Pct();
     [GeneratedRegex(@"^(complete[d]?|done)\b\s*[-–—:]?\s*|^[\s\-–—:|·()\[\]]+|[\s\-–—:|·()\[\]]+$", RegexOptions.IgnoreCase)] private static partial Regex Edges();
@@ -48,6 +48,7 @@ sealed partial class Watch(Hub hub, Settings set)
             if (n % 4 == 0) Try("models", () => { if (set.WatchDownloads) Models(); });
             if (!set.WatchApps) continue;
             if (n % 2 == 0) { _barsSoon = _filling || _queue || _bars.Count > 0 || _films.Values.Any(f => f.Shown); _barsWanted = true; Try("taskbar", Buttons); }
+            if (n % 2 == 0) Try("recipes", recipes.Tick);
             if (n % 2 == 0) { Try("editors", Exports); Try("steam", Steam); Try("obs", Obs); }
         }
     }
@@ -68,15 +69,20 @@ sealed partial class Watch(Hub hub, Settings set)
 
     void Titles()
     {
-        var now = DateTime.UtcNow; var seen = new HashSet<nint>(); if (_apps.Count > 400) _apps.Clear();
+        var now = DateTime.UtcNow; var seen = new HashSet<nint>(); if (_apps.Count > 400) _apps.Clear(); bool byRecipe = recipes.AnyTitles; var told = new HashSet<nint>();
         Win.EnumWindows((h, _) =>
         {
             if (!Win.IsWindowVisible(h)) return true; string text = Win.WindowText(h);
             if (set.WatchInstalls && Setup().IsMatch(text)) { Win.GetWindowThreadProcessId(h, out uint by); if (!_apps.TryGetValue(by, out var who)) _apps[by] = who = Path.GetFileNameWithoutExtension(Win.ProcessPath(by)); if (!Talk.Contains(who) && !who.Equals("explorer", StringComparison.OrdinalIgnoreCase)) { SetupWindow(h, text, who, by); if (_setups.ContainsKey(h)) return true; } }
+            if (set.WatchApps && byRecipe && text.Length > 0)
+            {
+                Win.GetWindowThreadProcessId(h, out uint of); if (!_apps.TryGetValue(of, out var its)) _apps[of] = its = Path.GetFileNameWithoutExtension(Win.ProcessPath(of)); if (its.Length > 0 && recipes.Title(h, text, its)) { told.Add(h); return true; }
+            }
             if (!set.WatchApps || text.IndexOf('%') < 0 || Pct().Match(text) is not { Success: true } m) return true;
             Win.GetWindowThreadProcessId(h, out uint pid); if (!_apps.TryGetValue(pid, out var app)) _apps[pid] = app = Path.GetFileNameWithoutExtension(Win.ProcessPath(pid)); if (app.Length == 0 || Talk.Contains(app)) return true;
             double p = double.Parse(m.Value.TrimEnd('%', ' ').Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) / 100;
             if (app.Equals("HandBrake", StringComparison.OrdinalIgnoreCase)) { _brakeProgress = p; return true; } // its log says the rest
+            if (until.Any && until.Took(app, p)) return true; // somebody asked about this very window
             seen.Add(h); if (!_titles.TryGetValue(h, out var t) || p < t.Last - 0.02) { if (t is { Shown: true }) End(h, t, now); _titles[h] = t = new Titled { First = p, Last = p, Since = now, Changed = now, App = app, Pid = pid }; }
             if (p > t.Last) { t.Last = p; t.Changed = now; t.Steps++; }
             string rest = Edges().Replace(Edges().Replace(text.Remove(m.Index, m.Length).Replace("  ", " ").Trim(), ""), "").Trim(); t.Name = rest.Length > 2 ? rest : app.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? "Copying files" : Label(app, pid);
@@ -85,7 +91,7 @@ sealed partial class Watch(Hub hub, Settings set)
             if (t.Shown) Say("title-" + h, new() { ["title"] = t.Name, ["icon"] = app.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? "copy" : "task", ["progress"] = p, ["window"] = (long)h, ["detail"] = app.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? "" : Label(app, pid) });
             return true;
         }, 0);
-        foreach (var (h, t) in _titles.Where(x => !seen.Contains(x.Key)).ToList()) { if (t.Shown) End(h, t, now); _titles.Remove(h); }
+        recipes.Over(told); foreach (var (h, t) in _titles.Where(x => !seen.Contains(x.Key)).ToList()) { if (t.Shown) End(h, t, now); _titles.Remove(h); }
     }
 
     sealed class Filling { public double First, Last; public DateTime Since, Changed; public int Steps; public bool Shown; public string Name = ""; }
@@ -113,6 +119,7 @@ sealed partial class Watch(Hub hub, Settings set)
                 _ameLast = b.Value; if (_queue) Say("media-encoder", new() { ["progress"] = b.Value }); continue;
             }
             if (_films.Values.FirstOrDefault(f => f.Shown && Editors.Any(e => e.Name == f.App && e.Process.Equals(b.App, StringComparison.OrdinalIgnoreCase))) is { } film) { film.Progress = Math.Max(film.Progress, b.Value); continue; }
+            if (until.Any && until.Took(b.App, b.Value)) continue;
             if (Talk.Contains(b.App) || b.App is "explorer" or "HandBrake" or "steam" || b.App.Contains("Explorer", StringComparison.OrdinalIgnoreCase) || _titles.Values.Any(t => t.App.Equals(b.App, StringComparison.OrdinalIgnoreCase))) continue;
             if (!_bars.TryGetValue(b.App, out var f2) || b.Value < f2.Last - 0.02) { if (f2 is { Shown: true }) Drop("bar-" + b.App); _bars[b.App] = f2 = new Filling { First = b.Value, Last = b.Value, Since = now, Changed = now, Name = b.Name }; }
             if (b.Value > f2.Last) { f2.Last = b.Value; f2.Changed = now; f2.Steps++; }

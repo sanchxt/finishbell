@@ -1,0 +1,601 @@
+#!/usr/bin/env python3
+"""Finishbell on another machine: long work here shows up on the island of your Windows PC.
+
+The PC connects to this machine over SSH and reads what this file writes into ~/.finishbell. Nothing here opens a port or talks to the network, and
+while no PC is connected it only keeps its notes. Python 3.6 or newer, nothing to install. MIT licence, like the rest of the add-ons.
+
+  finishbell <command>                     run it, and show its progress on the PC
+  finishbell run --title "Trailer" <command>
+  finishbell post <id> --title "Export" --progress 0.4 --detail "Scene 3"
+  finishbell done <id>      finishbell fail <id> --detail "Out of disk space"
+  finishbell setup shell    long commands in new terminals show up by themselves (one line in ~/.bashrc or ~/.zshrc)
+  finishbell setup claude   Claude Code here can ask you for permission on the PC (hooks in ~/.claude/settings.json)
+  finishbell remove shell | claude | all
+"""
+import json, os, re, signal, subprocess, sys, threading, time
+
+VERSION = 1
+HOME = os.environ.get("HOME") or os.path.expanduser("~")
+DIR = os.environ.get("FINISHBELL_DIR") or os.path.join(HOME, ".finishbell")
+ME = os.path.abspath(__file__)
+WINDOWS = os.name == "nt"   # only for its tests
+AFTER = float(os.environ.get("FINISHBELL_AFTER") or 20)   # commands in a followed shell show once they take this many seconds
+
+
+def part(name):
+    d = os.path.join(DIR, name)
+    if not os.path.isdir(d):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    return d
+
+
+def write(path, o):
+    """Whole or not at all, and for nobody else to read."""
+    tmp = "%s.%d.%d" % (path, os.getpid(), threading.get_ident())
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(o if isinstance(o, str) else json.dumps(o))
+    for i in range(20):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:   # Windows, while somebody reads it
+            time.sleep(0.02)
+    drop(tmp)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def drop(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def clean(name):
+    return re.sub(r"[^A-Za-z0-9_-]", "-", name)[:60] or "job"
+
+
+def lives(pid):
+    if not pid or pid <= 0: return False
+    if WINDOWS:
+        import ctypes
+        k = ctypes.windll.kernel32; h = k.OpenProcess(0x1000, False, pid); code = ctypes.c_ulong()
+        ok = bool(h) and bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259
+        if h: k.CloseHandle(h)
+        return ok
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, OverflowError):
+        return False
+
+
+def post(name, **k):
+    """Adds to what is known about one job."""
+    path = os.path.join(part("jobs"), clean(name) + ".json")
+    o = read(path) or {}
+    if k.get("state") == "running" and o.get("state") in ("done", "failed"):
+        o = {}
+    o.setdefault("state", "running"); o.setdefault("began", time.time())
+    o.update({a: b for a, b in k.items() if b is not None})
+    if o["state"] in ("done", "failed"):
+        o.setdefault("ended", time.time())
+    write(path, o)
+
+
+# ---- what a program prints ----
+
+class Parser:
+    """Finds progress in whatever a tool prints, without knowing the tool. The same rules as on the PC."""
+    CODE = re.compile(r"\x1b\]9;4;(\d)(?:;(\d{1,3}))?(?:\x07|\x1b\\)")
+    CODES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[\[(][0-9;?]*[ -/]*[@-~]|\x1b[=>78]")
+    DUR = re.compile(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)"); TIME = re.compile(r"time=\s*(\d+):(\d+):(\d+\.?\d*)")
+    PCT = re.compile(r"(?<![\d.])(100(?:\.0+)?|\d{1,2}(?:\.\d+)?)\s?%"); FRAC = re.compile(r"(?<![\d/.:-])(\d{1,7})\s?(?:/|of)\s?(\d{1,7})(?![\d/.:-])")
+    BAD = re.compile(r"\b(\w*Error|\w*Exception|error|fatal|exception|undefined|cannot|can't|could not|couldn't|not found|no such file|denied|failed|failure|panic(ked)?|out of memory|unable to|unexpected)\b", re.I)
+    COUNT = re.compile(r"\b(0 (errors?|failures?|failed)|\d+ (errors?|warnings?)( generated)?\.?$)", re.I)
+
+    def __init__(self):
+        self.told = self.guess = None; self.detail = ""; self.length = 0.0; self.lines = []; self.errors = []; self.cur = {False: "", True: ""}; self.lock = threading.Lock()
+
+    @property
+    def progress(self):
+        return self.told if self.told is not None else self.guess
+
+    def feed(self, text, error=False):
+        with self.lock:
+            parts = re.split(r"[\r\n]", self.cur[error] + text)
+            self.cur[error] = parts.pop()[-4000:]
+            for l in parts:
+                l = self.plain(l).rstrip()
+                if not l: continue
+                self.lines.append(l); del self.lines[:-150]
+                if error: self.errors.append(l); del self.errors[:-40]
+                self.look(l)
+            if len(self.cur[error]) > 2: self.look(self.plain(self.cur[error]))
+
+    def plain(self, s):
+        if "\x1b" not in s: return s
+        for m in self.CODE.finditer(s):
+            self.told = min(100, int(m.group(2))) / 100.0 if m.group(1) in "124" and m.group(2) else None
+        return self.CODES.sub("", s)
+
+    def look(self, l):
+        sec = lambda m: int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+        m = self.DUR.search(l)
+        if m: self.length = sec(m); return
+        t = self.TIME.findall(l)
+        if t and self.length > 0:
+            h, n, s = t[-1]; self.guess = min(1, (int(h) * 3600 + int(n) * 60 + float(s)) / self.length); v = re.search(r"speed=\s*([\d.]+)x", l); self.detail = v.group(1) + "x speed" if v else ""; return
+        p = self.PCT.findall(l)
+        if p: self.guess = float(p[-1]) / 100; self.detail = self.words(l); return
+        for a, b in reversed(self.FRAC.findall(l)):
+            if int(b) >= 3 and int(a) <= int(b): self.guess = int(a) / float(b); self.detail = self.words(l); return
+
+    @staticmethod
+    def words(l):
+        m = re.search(r"[A-Za-z][A-Za-z' ]{2,40}(?:\s\d+\s?(?:/|of)\s?\d+)?", l)
+        return m.group(0).strip() if m else ""
+
+    def kept(self):
+        last = self.lines[-120:]
+        return last if not self.errors or self.errors[-1] in last else last + self.errors
+
+    def tail(self):
+        with self.lock: return "\n".join(self.kept()[-120:])[-12000:]
+
+    def why(self):
+        best, pick = 0, None
+        with self.lock:
+            for l in self.kept():
+                l = l.strip()
+                if len(l) < 6 or self.COUNT.search(l) or not self.BAD.search(l): continue
+                n = 3 if re.search(r"\b(error|fatal|exception|panic(ked)?)\b\s*(\[?\w*\]?)?\s*:", l, re.I) or re.match(r"\w*(Error|Exception):", l) else 2
+                if n > best: best, pick = n, l
+        return pick[:110] if pick else None
+
+
+ICONS = ((r"\b(blender)\b", "blender"), (r"\b(ffmpeg|handbrakecli|remotion|melt)\b", "video"), (r"\b(test|jest|vitest|pytest|ctest)\b", "test"), (r"\b(install|add|restore|pull|apt|apt-get|dnf|brew)\b", "package"), (r"\b(curl|wget|aria2c|clone|download|yt-dlp)\b", "download"), (r"\b(push|publish|deploy|upload|rsync|rclone|scp)\b", "upload"), (r"\btrain", "train"), (r"\b(build|make|cmake|ninja|cargo|gradle|compile|tsc|webpack|vite|docker)\b", "build"))
+
+
+def icon(line):
+    for p, i in ICONS:
+        if re.search(p, line, re.I): return i
+    return "task"
+
+
+def title(line):
+    """Short enough to read: "python train.py --epochs 3" rather than where python lives."""
+    w = line
+    if isinstance(line, str):
+        try:
+            import shlex
+            w = shlex.split(line, posix=not WINDOWS)
+        except ValueError:
+            w = line.split()
+    w = list(w); line = " ".join(w)
+    while w and (re.match(r"\w+=", w[0]) or w[0] in ("sudo", "time", "nohup", "env", "nice", "exec")): w.pop(0)
+    w = [x.strip("\"'") for x in w]
+    w = [re.split(r"[\\/]", x.rstrip("\\/"))[-1] if x.count("/") > 1 or "\\" in x else x for x in w]
+    return " ".join(w)[:60].strip() or line[:60]
+
+
+# ---- run ----
+
+def run(argv, name=None):
+    import shutil
+    exe = shutil.which(argv[0])
+    if not exe:
+        sys.stderr.write("finishbell: %s: command not found\n" % argv[0]); return 127
+    line = " ".join(argv); ident = "run-%d" % os.getpid(); parse = Parser(); stop = os.path.join(part("stop"), ident); drop(stop); over = threading.Event(); asked = [0.0]
+    base = dict(title=name or title(argv), icon=icon(line), pid=os.getpid(), stop=True)
+    try: post(ident, state="running", cwd=os.getcwd(), **base); works = True; knock()
+    except OSError: works = False   # a full disk must not keep the command from running
+    tty = not WINDOWS and sys.stdin.isatty() and sys.stdout.isatty()
+    child = Tty([exe] + argv[1:]) if tty else Pipes([exe] + argv[1:])
+
+    def tell():
+        last = None
+        while not over.wait(0.5):
+            if os.path.exists(stop):
+                n = time.time()
+                if not asked[0]: asked[0] = n; child.interrupt()
+                elif n - asked[0] > 13: child.kill(9)
+                elif n - asked[0] > 8: child.kill(15)
+            now = (None if parse.progress is None else min(0.99, round(parse.progress, 4)), parse.detail)
+            if now != last:
+                last = now
+                try: post(ident, progress=now[0], detail=now[1])
+                except OSError: pass
+    t = threading.Thread(target=tell, daemon=True)
+    if works: t.start()
+    code = child.wait(parse); over.set()
+    if works:
+        t.join(2); drop(stop)
+        try:
+            if asked[0] and code: drop(os.path.join(part("jobs"), ident + ".json"))
+            elif code == 0: post(ident, state="done")
+            else: post(ident, state="failed", detail="Cancelled" if code in (130, 143) else parse.why() or "Exit code %d" % code, log=parse.tail())
+        except OSError: pass
+    return code
+
+
+class Pipes:
+    """Somebody reads our output, so the command's goes through unchanged, each stream to its own."""
+    def __init__(self, argv):
+        k = {"creationflags": 0x200} if WINDOWS else {}
+        signal.signal(signal.SIGINT, lambda *_: None if WINDOWS else None)   # the command gets Ctrl+C too, and decides for itself
+        self.p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, **k)
+
+    def wait(self, parse):
+        import codecs
+
+        def tee(a, b, error):
+            dec = codecs.getincrementaldecoder("utf-8")("replace")
+            while True:
+                d = a.read(65536)
+                if not d: return
+                try: b.write(d); b.flush()
+                except (OSError, ValueError): pass
+                parse.feed(dec.decode(d), error)
+        th = [threading.Thread(target=tee, args=x, daemon=True) for x in ((self.p.stdout, sys.stdout.buffer, False), (self.p.stderr, sys.stderr.buffer, True))]
+        for t in th: t.start()
+        c = self.p.wait()
+        for t in th: t.join(2)
+        return c if c >= 0 else 128 - c
+
+    def interrupt(self): self.kill(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGINT)
+
+    def kill(self, sig):
+        try: self.p.kill() if WINDOWS and sig in (9, 15) else self.p.send_signal(sig)
+        except OSError: pass
+
+
+class Tty:
+    """The command gets a terminal of its own, so that it prints what it would print without us: colours, bars and questions."""
+    def __init__(self, argv):
+        import fcntl, pty, struct, termios
+        self.size = lambda: fcntl.ioctl(0, termios.TIOCGWINSZ, b"\0" * 8)
+        r, w = os.pipe(); self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.close(w); os.read(r, 1); os.close(r)   # until the window has its size
+            try: os.execv(argv[0], argv)
+            finally: os._exit(127)
+        os.close(r); self.resize = lambda *_: fcntl.ioctl(self.fd, termios.TIOCSWINSZ, self.size())
+        try: self.resize()
+        except OSError: pass
+        os.close(w); signal.signal(signal.SIGWINCH, self.resize)
+
+    def wait(self, parse):
+        import codecs, select, termios, tty
+        dec = codecs.getincrementaldecoder("utf-8")("replace"); old = termios.tcgetattr(0); tty.setraw(0); watch = [self.fd, 0]; s = None
+        try:
+            while True:
+                ready = select.select(watch, [], [], 0.3 if s is not None else 1)[0]
+                if s is None:
+                    p, st = os.waitpid(self.pid, os.WNOHANG)
+                    if p: s = st
+                elif self.fd not in ready: break   # it is over; something it left behind may keep the terminal open for ever
+                if self.fd in ready:
+                    try: d = os.read(self.fd, 65536)
+                    except OSError: d = b""   # how Linux says that the other side is gone
+                    if not d: break
+                    self.out(1, d); parse.feed(dec.decode(d))
+                if 0 in ready:
+                    d = os.read(0, 4096)
+                    if d: self.out(self.fd, d)
+                    else: watch.remove(0)
+        finally:
+            termios.tcsetattr(0, termios.TCSAFLUSH, old)
+        if s is None: s = os.waitpid(self.pid, 0)[1]
+        return os.WEXITSTATUS(s) if os.WIFEXITED(s) else 128 + os.WTERMSIG(s)
+
+    @staticmethod
+    def out(fd, d):
+        while d:
+            try: d = d[os.write(fd, d):]
+            except OSError: return
+
+    def interrupt(self): self.out(self.fd, b"\x03")
+
+    def kill(self, sig):
+        try: os.killpg(self.pid, sig)
+        except OSError: pass
+
+
+# ---- the line to the PC ----
+
+QUIET = 1800
+
+def serve(since, rest=False):
+    """Started by the PC over SSH. Ends when the PC goes away, and under Windows' own Linux also when nothing runs, because staying would keep it awake."""
+    used = time.time()
+    out = sys.stdout; lock = threading.Lock(); gone = threading.Event(); alive = os.path.join(part("."), "alive"); sent = {}; asks = {}; began = time.time(); drop_old()
+
+    def say(kind, **k):
+        with lock:
+            try: out.write(json.dumps(dict(k, fb=kind)) + "\n"); out.flush()
+            except (OSError, ValueError): gone.set()
+
+    def listen():
+        for l in sys.stdin:
+            try: o = json.loads(l)
+            except ValueError: continue
+            if not isinstance(o, dict): continue
+            if isinstance(o.get("answer"), str): write(os.path.join(part("answers"), clean(o["answer"]) + ".json"), {"reply": o.get("reply")})
+            elif isinstance(o.get("stop"), str): write(os.path.join(part("stop"), clean(o["stop"])), "")
+        gone.set()
+    threading.Thread(target=listen, daemon=True).start(); say("hello", **about()); beat = 0.0; told = False
+    while not gone.is_set():
+        now = time.time(); write(alive, str(now))
+        if now - beat > 10: beat = now; say("tick", now=now)
+        shells()
+        jobs = part("jobs")
+        for f in sorted(os.listdir(jobs)):
+            if not f.endswith(".json"): continue
+            path = os.path.join(jobs, f)
+            try: stamp = os.stat(path).st_mtime_ns
+            except OSError: continue
+            old = sent.get(f)
+            if old and old[0] == stamp and not (old[1] and now - old[2] > 20): continue
+            o = read(path)
+            if not isinstance(o, dict): continue
+            if o.get("state") == "running" and isinstance(o.get("pid"), int) and not lives(o["pid"]):
+                post(f[:-5], state="failed", detail=o.get("detail") or "It ended without a word"); continue
+            if o.get("state") == "running" and not o.get("pid") and now - stamp / 1e9 > QUIET and not WINDOWS: drop(path); continue   # its script has not said a word for half an hour
+            live = o.get("state") == "running"; first = old is None; sent[f] = (stamp, live, now)
+            if live or not first or o.get("ended", 0) > since:
+                say("job", id=f[:-5], elapsed=(now if live else o.get("ended", now)) - o.get("began", now), **{k: o[k] for k in ("title", "detail", "state", "progress", "eta", "icon", "log", "note", "link", "stop", "asks") if k in o})
+        for f in [x for x in sent if not os.path.exists(os.path.join(jobs, x))]:
+            del sent[f]; say("forget", id=f[:-5])
+        if not told: told = True; say("all", ids=[f[:-5] for f in sent])
+        box = part("asks"); here = set(x for x in os.listdir(box) if x.endswith(".json"))
+        for f in sorted(here - set(asks)):
+            o = read(os.path.join(box, f))
+            if not isinstance(o, dict): continue
+            if o.get("at", 0) < began - 60 and not o.get("wait"): drop(os.path.join(box, f)); continue
+            asks[f] = bool(o.get("wait")); say("hook", id=f[:-5], wait=asks[f], env=o.get("env"))
+            if not asks[f]: drop(os.path.join(box, f))
+        for f in [x for x in asks if x not in here]:
+            if asks.pop(f): say("gone", id=f[:-5])
+        if rest:
+            if any(x[1] for x in sent.values()) or asks or any(x.isdigit() for x in listed("/dev/pts")): used = now
+            elif now - used > 60 * float(os.environ.get("FINISHBELL_REST") or 1): say("rest", now=now); break
+        gone.wait(0.4)
+    drop(alive); os._exit(0)   # the reader may still sit in a read
+
+
+def about():
+    import platform
+    return dict(v=VERSION, host=platform.node().split(".")[0], os=platform.system(), now=time.time(), home=HOME, claude=os.path.isdir(claude_dir()), on=[k for k, v in (("shell", any(MARK in text(f) for f in RCS)), ("claude", "finishbell" in text(claude_file()))) if v])
+
+
+def listed(d):
+    try: return os.listdir(d)
+    except OSError: return []
+
+
+def drop_old():
+    now = time.time()
+    for d, age in (("jobs", 86400), ("asks", 700), ("answers", 700), ("stop", 700), ("shell", 86400 * 7)):
+        for f in os.listdir(part(d)):
+            p = os.path.join(part(d), f)
+            try:
+                if now - os.stat(p).st_mtime > age and not (d == "jobs" and (read(p) or {}).get("state") == "running" and lives((read(p) or {}).get("pid") or 0)): os.remove(p)
+            except OSError: pass
+
+
+# Programs you use rather than wait for.
+NEVER = set("vi vim nvim nano emacs micro less more man top htop btop watch tail journalctl ssh mosh tmux screen zellij bash zsh fish sh su sudo-i python python3 ipython node irb psql mysql sqlite3 redis-cli claude codex opencode gemini aider cursor-agent fzf ranger mc lazygit tig gdb lldb finishbell jupyter code fg".split())
+
+
+def shells():
+    """What ~/.finishbell/shell.sh wrote: "began", the shell's process, the command, and once it is over the exit code and when."""
+    now = time.time(); d = part("shell")
+    for f in os.listdir(d):
+        p = os.path.join(d, f)
+        try:
+            with open(p, encoding="utf-8", errors="replace") as h: l = h.read().split("\n")
+            start, pid, cmd = float(l[0]), int(l[1]), l[2].strip()
+        except (OSError, ValueError, IndexError): continue
+        name = "sh-%s-%d" % (pid, start); over = f.startswith("done-"); w = title(cmd).split(" ")[0] if cmd else ""
+        if not cmd or w in NEVER and (len(cmd.split()) < 2 or w not in ("python", "python3", "node", "sh", "bash")) or now - start < AFTER and not over:
+            if over: drop(p)
+            continue
+        known = os.path.exists(os.path.join(part("jobs"), name + ".json"))
+        if not over:
+            if not known: post(name, state="running", title=title(cmd), icon=icon(cmd), began=start, pid=None if WINDOWS else pid)
+            continue
+        try: code, end = int(l[3]), float(l[4])
+        except (ValueError, IndexError): code, end = 0, now
+        if not known: post(name, state="running", title=title(cmd), icon=icon(cmd), began=start)
+        if code == 130: drop(os.path.join(part("jobs"), name + ".json"))   # Ctrl+C: you know
+        else: post(name, state="done" if code == 0 else "failed", ended=end, **({} if code == 0 else {"detail": "Exit code %d" % code}))
+        drop(p)
+
+
+# ---- coding agents ----
+
+def knock():
+    """Under Windows' own Linux the PC only listens while something runs, so it is told. Over SSH there is nothing to knock on."""
+    try:
+        with open(os.path.join(DIR, "pc"), encoding="utf-8") as f: exe = f.read().strip()
+        if exe and not heard(): subprocess.Popen([exe, "knock"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/"); return True
+    except OSError: pass
+    return False
+
+
+def heard():
+    """Whether a PC has been listening within the last seconds."""
+    try: return time.time() - os.stat(os.path.join(DIR, "alive")).st_mtime < 8
+    except OSError: return False
+
+
+def hook(agent):
+    try: ev = json.load(sys.stdin)
+    except ValueError: return 0
+    if isinstance(ev, dict) and knock():
+        end = time.time() + 6
+        while time.time() < end and not heard(): time.sleep(0.1)
+    if not isinstance(ev, dict) or not heard(): return 0   # nobody there: the agent asks here, as it always did
+    wait = ev.get("hook_event_name") == "PermissionRequest"; name = "%d-%d-%s" % (time.time() * 1000, os.getpid(), os.urandom(6).hex()); ask = os.path.join(part("asks"), name + ".json"); answer = os.path.join(part("answers"), name + ".json")
+    if not wait:   # only what the island shows, so that a large file does not travel along
+        ev = {k: v for k, v in ev.items() if k in ("hook_event_name", "session_id", "cwd", "model", "prompt", "tool_name", "tool_input", "agent_id", "notification_type", "message", "last_assistant_message", "error", "background_tasks")}
+        for k, v in list(ev.items()):
+            if len(json.dumps(v)) > 4000: ev[k] = v[:2000] if isinstance(v, str) else {a: (b if len(json.dumps(b)) < 500 else str(b)[:400]) for a, b in v.items()} if isinstance(v, dict) else None
+    write(ask, {"at": time.time(), "wait": wait, "env": {"agent": agent, "event": ev}})
+    if not wait: return 0
+
+    def leave(*_): drop(ask); drop(answer); os._exit(0)
+    for s in ("SIGTERM", "SIGHUP", "SIGINT"):
+        if hasattr(signal, s): signal.signal(getattr(signal, s), leave)
+    end = time.time() + 590; mine = os.getppid()
+    while time.time() < end and heard() and os.getppid() == mine:
+        o = read(answer)
+        if o is not None:
+            drop(ask); drop(answer)
+            if o.get("reply"): sys.stdout.write(json.dumps(o["reply"])); sys.stdout.flush()
+            return 0
+        time.sleep(0.15)
+    drop(ask); drop(answer); return 0
+
+
+def claude_dir(): return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
+def claude_file(): return os.path.join(claude_dir(), "settings.json")
+EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification", "Stop", "StopFailure", "SessionEnd", "PermissionRequest")
+MARK = "# finishbell"
+RCS = [os.path.join(HOME, f) for f in (".bashrc", ".zshrc")]
+
+
+def text(path):
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f: return f.read()
+    except OSError: return ""
+
+
+def save(path, s):
+    """Keeps a copy of what was there, and the file's own rights. A link stays a link."""
+    path = os.path.realpath(path); mode = 0o600
+    if os.path.exists(path):
+        mode = os.stat(path).st_mode & 0o777; old = text(path)
+        with os.fdopen(os.open(path + ".finishbell-backup", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w", encoding="utf-8", errors="surrogateescape", newline="") as f: f.write(old)
+    tmp = path + ".finishbell-new"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w", encoding="utf-8", errors="surrogateescape", newline="") as f: f.write(s)
+    os.replace(tmp, path)
+
+
+def claude(on):
+    path = claude_file(); s = text(path)
+    if not on and not s: return
+    try: o = json.loads(s) if s.strip() else {}
+    except ValueError: raise SystemExit("finishbell: %s is not proper JSON, so it was left alone" % path)
+    if not isinstance(o, dict) or not isinstance(o.get("hooks", {}), dict): raise SystemExit("finishbell: %s looks different than expected, so it was left alone" % path)
+    h = o.setdefault("hooks", {}); ours = lambda x: isinstance(x, dict) and "finishbell" in str(x.get("command")) and " hook claude" in str(x.get("command"))
+    for ev in list(h):
+        if not isinstance(h[ev], list): continue
+        for g in h[ev]:
+            if isinstance(g, dict) and isinstance(g.get("hooks"), list): g["hooks"] = [x for x in g["hooks"] if not ours(x)]
+        h[ev] = [g for g in h[ev] if not (isinstance(g, dict) and g.get("hooks") == [])]
+        if not h[ev]: del h[ev]
+    if on:
+        for ev in EVENTS:
+            x = {"type": "command", "command": '"%s" "%s" hook claude' % (sys.executable.replace("\\", "/"), ME.replace("\\", "/"))}
+            if ev == "PermissionRequest": x["timeout"] = 600
+            elif ev != "SessionEnd": x["async"] = True
+            h.setdefault(ev, []).append({"hooks": [x]})
+    if not h: del o["hooks"]
+    os.makedirs(claude_dir(), exist_ok=True); save(path, json.dumps(o, indent=2, ensure_ascii=False) + "\n")
+
+
+SHELL = r'''# Shows commands that take a while on your PC, through Finishbell. Loaded from ~/.bashrc or ~/.zshrc; "finishbell remove shell" takes it out.
+# It writes each command line you run into ~/.finishbell/shell, for you only, and removes it when the command is over. FINISHBELL_NO_TRACK=1 skips a window.
+case $- in *i*) ;; *) return 0 ;; esac
+command -v finishbell >/dev/null 2>&1 || finishbell() { python3 "@DIR@/finishbell" "$@"; }
+if [ -z "$__fb_on" ] && [ -z "$FINISHBELL_NO_TRACK" ]; then
+  [ -f "@DIR@/pc" ] && ("$(cat "@DIR@/pc")" knock </dev/null >/dev/null 2>&1 &)
+  __fb_dir="@DIR@/shell"; __fb_file="$__fb_dir/$$"
+  __fb_end() { # exit code, now
+    [ -f "$__fb_file" ] || return 0
+    local s; read -r s < "$__fb_file" 2>/dev/null
+    if [ -n "$s" ] && [ $(($2 - s)) -ge @AFTER@ ]; then printf '%s\n%s\n' "$1" "$2" >> "$__fb_file" && command mv -f "$__fb_file" "$__fb_dir/done-$$-$s"; else command rm -f "$__fb_file"; fi
+  }
+  if [ -n "$ZSH_VERSION" ]; then
+    zmodload zsh/datetime 2>/dev/null && autoload -Uz add-zsh-hook && {
+      __fb_on=1
+      __fb_pre() { (umask 077; printf '%s\n%s\n%s\n' "$EPOCHSECONDS" "$$" "${1//$'\n'/ }" >| "$__fb_file") 2>/dev/null; }
+      __fb_post() { local c=$?; __fb_end "$c" "$EPOCHSECONDS" 2>/dev/null; return $c; }
+      add-zsh-hook preexec __fb_pre; add-zsh-hook precmd __fb_post
+    }
+  elif [ -n "$BASH_VERSION" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; }; then
+    __fb_on=1
+    __fb_pre() { local c t; c="$(HISTTIMEFORMAT= history 1)"; c="${c#"${c%%[![:space:]]*}"}"; c="${c#*[[:space:]]}"; printf -v t '%(%s)T' -1; (umask 077; printf '%s\n%s\n%s\n' "$t" "$$" "${c//$'\n'/ }" >| "$__fb_file"); } 2>/dev/null
+    __fb_post() { local c=$? t; printf -v t '%(%s)T' -1; __fb_end "$c" "$t" 2>/dev/null; return $c; }
+    PS0="${PS0}"'$(__fb_pre)'
+    if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then PROMPT_COMMAND=(__fb_post "${PROMPT_COMMAND[@]}"); else PROMPT_COMMAND="__fb_post${PROMPT_COMMAND:+; $PROMPT_COMMAND}"; fi
+  fi
+fi
+'''
+
+
+def shell(on):
+    line = '[ -f "%s/shell.sh" ] && . "%s/shell.sh" %s\n' % (DIR.replace("\\", "/"), DIR.replace("\\", "/"), MARK); did = []
+    if on: part("shell"); write(os.path.join(DIR, "shell.sh"), SHELL.replace("@DIR@", DIR.replace("\\", "/")).replace("@AFTER@", "%d" % AFTER))
+    for rc in RCS:
+        s = text(rc); mine = os.path.basename(os.environ.get("SHELL") or "") == os.path.basename(rc)[1:-2]
+        if on and MARK not in s and (os.path.exists(rc) or mine): save(rc, s + ("" if not s or s.endswith("\n") else "\n") + line); did.append(rc)
+        elif not on and MARK in s: save(rc, "".join(l for l in s.splitlines(True) if MARK not in l)); did.append(rc)
+    if not on: drop(os.path.join(DIR, "shell.sh"))
+    return did
+
+
+def leave():
+    """Everything of ours, and nothing else that may be in that folder."""
+    import shutil
+    shell(False); claude(False)
+    for d in ("jobs", "asks", "answers", "stop", "shell"): shutil.rmtree(os.path.join(DIR, d), ignore_errors=True)
+    for f in ("alive", "pc", "shell.sh", "finishbell.new", "finishbell"): drop(os.path.join(DIR, f))
+    try: os.rmdir(DIR)
+    except OSError: pass
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help", "help"): print(__doc__.strip()); return 0
+    c = a[0]
+    if c == "serve": return serve(float(a[1]) if len(a) > 1 else time.time(), "rest" in a)
+    if c == "hello": print(json.dumps(dict(about(), fb="hello"))); return 0
+    if c == "hook": return hook(a[1] if len(a) > 1 else "claude")
+    if c in ("setup", "remove") and len(a) > 1 and a[1] in ("shell", "claude", "all"):
+        on = c == "setup"
+        if not on and a[1] == "all": leave(); print("Gone."); return 0
+        if a[1] in ("shell", "all"): shell(on)
+        if a[1] in ("claude", "all"): claude(on)
+        print("Done." + (" It works in new terminals." if on and a[1] != "claude" else "")); return 0
+    if c in ("post", "done", "fail"):
+        if len(a) < 2: print("finishbell %s <id>" % c); return 2
+        k = {}; i = 2
+        while i + 1 < len(a) and a[i].startswith("--") and a[i][2:] in ("title", "detail", "progress", "eta", "icon", "note", "link", "log"): k[a[i][2:]] = float(a[i + 1]) if a[i][2:] in ("progress", "eta") else a[i + 1]; i += 2
+        if i < len(a): print("Unknown option " + a[i]); return 2
+        knock()
+        if c == "post": post(a[1], state="running", **k)
+        else: post(a[1], state="done" if c == "done" else "failed", **k)
+        return 0
+    name = None
+    if c == "run":
+        a = a[1:]
+        while a and a[0] in ("--title", "--"):
+            if a[0] == "--": a = a[1:]; break
+            name = a[1] if len(a) > 1 else None; a = a[2:]
+        if not a: print("finishbell run <command>"); return 2
+    return run(a, name)
+
+
+if __name__ == "__main__":
+    try: sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt: sys.exit(130)

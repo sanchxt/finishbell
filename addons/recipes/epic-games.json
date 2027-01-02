@@ -1,0 +1,19 @@
+{
+  "name": "Epic Games",
+  "about": "Installs and updates in the Epic Games Launcher, and Unreal assets from Fab",
+  "app": "EpicGamesLauncher",
+  "icon": "download",
+  "after": 10,
+  "closed": "stopped",
+  "log": {
+    "file": "%LOCALAPPDATA%\\com.epicgames.eglv2\\logs\\EpicGamesLauncher_*.log",
+    "start": "category=Download\\.QueueOperationStarted download_key=(?<key>\\S*[:@](?<name>[^\\s:@]+))",
+    "name": "folder_name=(?<name>.+?) selected_tags=.*category=Download\\.InstallStarted|category=Download\\.UpdateStarted app_id=(?!ue:).* install_path=.*\\\\(?<name>[^\\\\]+)$",
+    "total": "category=Download\\.AssemblyStarted file_count=(?<all>\\d+)",
+    "progress": "category=Download\\.AssemblyProgress file_count=(?<now>\\d+)",
+    "why": "category=Download\\.FailureNoted download_key=(?<key>\\S+) failure_reason=(?<why>\\w+)|is kept error=(?<why>[^:]+):.*category=Download\\.FabDownloadFailed",
+    "stopped": "category=Download\\.QueueOperationPaused download_key=(?<key>\\S+)|category=Download\\.QueueOperationFinished download_key=(?<key>\\S+).*result=cancel",
+    "failed": "category=Download\\.QueueOperationFinished download_key=(?<key>\\S+).*result=error",
+    "done": "category=Download\\.QueueOperationFinished download_key=(?<key>\\S+).*result=success"
+  }
+}

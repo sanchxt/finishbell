@@ -54,7 +54,7 @@ sealed partial class View
         if (!f.Grid && f.Rows.Count > MaxFound) { float all = to - from, len = MathF.Max(24, (to - from) * FoundH * all / f.Rows.Count), top = r.Y + FieldH + KindH, span = MaxFound * FoundH - len; _ui.Round(new Rect(r.X + FindW - 6, top + span * f.Top / Math.Max(1, f.Rows.Count - MaxFound), 2.5f, len), 1.25f, Ui.A(Ui.White, 0.22f)); }
 
         var foot = new Rect(x + 6, r.Y + FindSize(f).Y - FootH - 2, FindW - 44, FootH); string left = f.Note.Length > 0 ? f.Note : f.Grid && f.Now is { } g ? $"{g.Title}  ·  {g.Detail}" : "";
-        string keys = f.Now switch { null => "Tab changes what to look for", { IsFile: true } => f.Now.Sort == Sort.Folder ? "Enter opens  ·  Right arrow looks inside" : "Enter opens  ·  Ctrl Enter shows the folder", { Sort: Sort.Sum } => "Enter copies", { Sort: Sort.App } => "Enter opens  ·  Ctrl Shift Enter as administrator", _ => "Enter opens" };
+        string keys = f.Now switch { null => "Tab changes what to look for", { IsFile: true } => f.Now.Sort == Sort.Folder ? "Enter opens  ·  Right arrow looks inside" : "Enter opens  ·  Ctrl Enter shows the folder", { Sort: Sort.Sum } => "Enter copies", { Sort: Sort.App } => "Enter opens  ·  Ctrl Shift Enter as administrator", { Sort: Sort.Window } => "Enter opens  ·  Ctrl Enter tells you when it is done", _ => "Enter opens" };
         float kw = left.Length > 60 ? 0 : _ui.Measure(keys, SmallFont).X; if (kw > 0) _ui.Text(keys, new Rect(foot.X + foot.Width - kw - 2, foot.Y, kw + 4, FootH), SmallFont, Ui.Faint); _ui.Text(left.Length > 0 ? left : f.Text.Length == 0 && f.Rows.Count > 0 && !f.Grid && f.Filter != Only.Apps ? "Used lately" : "", new Rect(foot.X, foot.Y, foot.Width - kw - 14, FootH), SmallFont, Ui.Dim);
     }
 
@@ -68,6 +68,7 @@ sealed partial class View
             void B(string id, string glyph, How how) { _ui.IconButton(id, glyph, new(end - 10, a.Y + FoundH / 2), 14, () => act.Choose(x, how), 14, Ui.A(Ui.White, 0.8f)); end -= 32; }
             B("find-copy", "\uE8C8", How.Copy); if (set.Shelf) B("find-shelf", "\uE8B7", How.Shelf); if (set.Send && x.Sort != Sort.Folder) B("find-phone", "\uE8EA", How.Phone); B("find-show", "\uE838", How.Show); end -= 2;
         }
+        else if (on && x.Window != 0) { _ui.IconButton("find-watch", "\uEA8F", new(end - 10, a.Y + FoundH / 2), 14, () => act.Watch(x.Window), 14, Ui.A(Ui.White, 0.8f)); end -= 34; }
         else if (x.Side.Length > 0) { float w = _ui.Measure(x.Side, SmallFont).X; _ui.Text(x.Side, new Rect(end - w, a.Y, w + 2, FoundH), SmallFont, Ui.Faint); end -= w + 12; }
         if (x.Detail.Length == 0) { _ui.Text(x.Title, new Rect(tx, a.Y, end - tx, FoundH), FoundFont, Ui.White); return; }
         if (x.Sort == Sort.Sum) { _ui.Text(x.Title, new Rect(tx, a.Y + 17, end - tx, 24), new Font(Face.Display, 17, FontWeight.SemiBold), Ui.White); _ui.Text(x.Detail, new Rect(tx, a.Y + 2, end - tx, 16), SmallFont, Ui.Dim); return; }

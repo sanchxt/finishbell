@@ -13,7 +13,7 @@ namespace Finishbell.Services;
 /// Writes down what is running, so that after a restart it can say what was cut off and offer to start it again. The file is encrypted for this
 /// Windows account, because a command can hold a password. Nothing is ever started without a click.
 /// </summary>
-sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
+sealed class Pickup(Hub hub, Settings set, Action<string> openWindows, Func<string, bool> queued)
 {
     static string FileName => Path.Combine(Settings.Data, "running.dat"); static bool Testing => Environment.GetEnvironmentVariable("FINISHBELL_TEST") == "1";
     readonly Dictionary<string, (JsonObject Item, DateTime At)> _fell = []; string _last = ""; DateTime _saved; bool _frozen, _kept; int _n;
@@ -29,7 +29,7 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
 
     static JsonObject Of(Job j) => new() { ["title"] = j.Title, ["icon"] = j.Icon, ["progress"] = j.Progress, ["detail"] = j.Detail, ["again"] = j.Again?.DeepClone(), ["frame"] = j.Frame, ["ran"] = Math.Round(j.Elapsed.TotalSeconds), ["path"] = j.OpenPath };
     static JsonObject Of(Session s) => new() { ["agent"] = s.Agent, ["id"] = s.Id, ["cwd"] = s.Cwd, ["title"] = s.Title, ["desktop"] = s.Desktop, ["host"] = s.Host };
-    static bool Counts(Job j) => j.Icon is not ("scene" or "update" or "record");
+    bool Counts(Job j) => !queued(j.Id) && !j.Elsewhere && j.Icon is not ("scene" or "update" or "record");
 
     public void Watch() => hub.Finished += j => { if (j.Phase == Phase.Failed && Counts(j) && !_frozen) _fell[j.Id] = (Of(j), DateTime.UtcNow); };
 
@@ -43,7 +43,7 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
 
     void Save(bool now)
     {
-        var jobs = hub.Jobs.Values.Where(j => j.Phase == Phase.Running && Counts(j)).ToList(); var agents = hub.Sessions.Values.Where(s => s.State is AgentState.Working or AgentState.Waiting).ToList();
+        var jobs = hub.Jobs.Values.Where(j => j.Phase == Phase.Running && Counts(j)).ToList(); var agents = hub.Sessions.Values.Where(s => s.State is AgentState.Working or AgentState.Waiting && s.On.Length == 0).ToList();
         string who = string.Join('|', jobs.Select(j => j.Id + j.Title).Concat(agents.Select(s => s.Id)).Concat(_fell.Keys)); if (who == _last && !now && (who.Length == 0 || DateTime.UtcNow - _saved < TimeSpan.FromSeconds(20))) return; _last = who; _saved = DateTime.UtcNow;
         try
         {
@@ -101,7 +101,7 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
 
     // ---- starting again ----
 
-    static (string Label, Action? Go) Plan(JsonObject? a, int? frame)
+    internal static (string Label, Action? Go) Plan(JsonObject? a, int? frame)
     {
         if (a == null) return ("", null); string cmd = Hub.Str(a, "command") ?? "", dir = Hub.Str(a, "dir") ?? "", shell = Hub.Str(a, "shell") ?? "cmd", open = Hub.Str(a, "open") ?? "";
         if (open.Length > 0) return File.Exists(open) ? ("Open", () => Then.Open(open)) : ("", null); if (cmd.Length is 0 or > 7000) return ("", null); dir = Regex.Replace(dir, "^/([a-zA-Z])(/|$)", "$1:/"); if (!Directory.Exists(dir)) return ("", null);
@@ -114,6 +114,14 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
         string head = Regex.Replace(cmd[..m.Index], @"\s(-s|--frame-start)\s+\S+", ""); return $"{head} -s {frame}{cmd[m.Index..]}";
     }
 
+    /// <summary>The agent's name with the folder it is installed in, because cmd would first look for it in the project, where a stranger's file may lie.</summary>
+    static string Whole(string cmd)
+    {
+        var m = Regex.Match(cmd, @"^([\w-]+)(?=\s|$)"); if (!m.Success) return cmd;
+        foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(x => x.Trim().Trim('"')).Where(Path.IsPathFullyQualified)) foreach (var e in new[] { ".exe", ".cmd", ".bat" }) try { string f = Path.Combine(d, m.Value + e); if (File.Exists(f)) return $"\"{f}\"{cmd[m.Length..]}"; } catch (ArgumentException) { }
+        return cmd;
+    }
+
     /// <summary>In a window of its own, where it can be seen and stopped like any other command.</summary>
     public static void Run(string cmd, string dir, string shell)
     {
@@ -123,15 +131,17 @@ sealed class Pickup(Hub hub, Settings set, Action<string> openWindows)
             // Our own script types it for you, so it is followed and lands in the history as before, also where the profile no longer loads it.
             case "powershell" or "pwsh": i = new(shell + ".exe", $"{(Testing ? "-NoProfile " : "")}-NoExit -Command \". '{Shell("ps1").Replace("'", "''")}'\"") { UseShellExecute = false }; i.Environment["FINISHBELL_AGAIN"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(cmd)); break;
             case "bash": string bash = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.LocalApplicationData }.Select(f => Path.Combine(Environment.GetFolderPath(f), f == Environment.SpecialFolder.ProgramFiles ? "" : "Programs", "Git", "bin", "bash.exe")).FirstOrDefault(File.Exists) ?? "bash.exe"; i = new(bash, Testing ? "--noprofile --norc -i" : "--login -i") { UseShellExecute = false }; i.Environment["PROMPT_COMMAND"] = $"[ -z \"$FINISHBELL_AGAIN\" ] || {{ . \"{Shell("bash").Replace('\\', '/')}\"; __mw_again; __mw_post; }}"; i.Environment["FINISHBELL_AGAIN"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(cmd)); break;
-            case "agent": i = new("cmd.exe", $"/k {cmd}") { UseShellExecute = false }; break; // agents have a connection of their own
+            case "agent": i = new("cmd.exe", $"/k \"{Whole(cmd)}\"") { UseShellExecute = false }; break; // agents have a connection of their own
             default: i = new("cmd.exe", $"/k \"\"{helper}\" {cmd}\"") { UseShellExecute = false }; break;
         }
         // Whatever this app was started from may have left it an output of its own; a new window must not write there.
-        foreach (int h in new[] { -10, -11, -12 }) SetStdHandle(h, 0);
+        NoHandles();
         // With no console to inherit, Windows gives a console program one of its own: the terminal you have chosen as the default.
         i.WorkingDirectory = dir; i.Environment.Remove("FINISHBELL_JOB"); if (Testing) i.WindowStyle = ProcessWindowStyle.Minimized; // a test must not take the keyboard away
         try { Process.Start(i)?.Dispose(); } catch (System.ComponentModel.Win32Exception e) { Log.Write("start again: " + e.Message); }
     }
+
+    internal static void NoHandles() { foreach (int h in new[] { -10, -11, -12 }) SetStdHandle(h, 0); }
 
     static string Shell(string kind) => Path.Combine(AppContext.BaseDirectory, "shell", "finishbell." + kind);
 

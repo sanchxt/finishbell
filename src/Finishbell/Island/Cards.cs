@@ -175,7 +175,7 @@ sealed partial class View
         "archive" => "\uE7B8",
         "scene" => "\uE737",
         "update" => "\uE895",
-        "game" => "\uE7FC",
+        "game" => "\uE7FC", "print" => "\uE914",
         "record" => "\uE7C8",
         "cloud" => "\uE753", "phone" => "\uE8EA",
         _ => "\uE756",
@@ -418,7 +418,9 @@ sealed partial class View
             string l = j.Usual is { } us && j.Progress is null && j.Eta is null ? (j.Guess is null ? "Taking longer  ·  " : $"About {Fmt.Left(j.Remaining ?? 0)}  ·  ") + $"{(us.Runs > 1 ? "usually" : "last time")} {Fmt.About(us.Seconds)}"
                 : j.Remaining is { } rem ? $"{Fmt.Left(rem)}  ·  ready at {Fmt.At(rem)}" : j.Progress != null ? "Working out the time left" : "Running for " + Fmt.Took(j.Elapsed);
             _ui.Text(l, new Rect(r.X + Pad, y + 13, r.Width - Pad * 2, 17), new Font(Face.Text, 12), Ui.Dim);
-            if (j.Icon is not ("scene" or "update")) { float tx = r.X + Pad; TextLink("then", j.Then.Length > 0 ? "Then " + Then.Label(j.Then) : "When it is done…", ref tx, y + 43, () => act.ThenMenu(j)); if (j.Then.Length > 0) _ui.IconButton("thenoff", "\uE711", new(tx - 8, y + 48), 9, () => { j.Then = ""; hub.Touch(); }, 11, Ui.Dim); }
+            if (j.Icon is not ("scene" or "update")) { float tx = r.X + Pad; TextLink("then", j.Then.Length > 0 ? "Then " + Then.Label(j.Then) : "When it is done…", ref tx, y + 43, () => act.ThenMenu(j)); if (j.Then.Length > 0) _ui.IconButton("thenoff", "\uE711", new(tx - 8, y + 48), 9, () => { j.Then = ""; hub.Touch(); }, 11, Ui.Dim);
+                // One stray click must not end hours of work, so the same words ask once more.
+                if (j.CanStop) { bool sure = _sureId == j.Id && Now < _sureUntil; string say = j.Watched ? "Stop watching" : j.Stopping ? "Stopping" : sure ? "Click again to stop" : "Stop"; float sx = right - _ui.Measure(say, new Font(Face.Text, 12, FontWeight.SemiBold)).X; TextLink("stop", say, ref sx, y + 43, () => { if (j.Stopping) return; if (sure || j.Watched) { _sureId = ""; act.Stop(j); } else { _sureId = j.Id; _sureUntil = Now + 5; } hub.Touch(); }); } }
             if (j.Window != 0 || j.Tab.Length > 0) _ui.Area("jump:" + j.Id, new Rect(r.X + Pad, r.Y + Pad, r.Width - 2 * Pad, 44), () => act.Jump(s));
             return;
         }
@@ -434,11 +436,13 @@ sealed partial class View
         float bx = r.X + Pad;
         if (j.Link.Length > 0) TextLink("web", "Open in browser", ref bx, y, () => act.OpenLink(j.Link));
         if (j.Phase == Phase.Done && (j.OpenPath.Length > 0 || j.Preview.Length > 0)) { TextLink("openout", "Show in folder", ref bx, y, () => act.OpenPath(j.OpenPath.Length > 0 ? j.OpenPath : j.Preview)); }
+        if (j.Phase == Phase.Failed && (j.LogTail.Length > 0 || j.Again != null)) TextLink("fix", "What now…", ref bx, y, () => act.FailedMenu(j));
         if (j.Phase == Phase.Failed && j.LogTail.Length > 0) TextLink("copyerr", "Copy output", ref bx, y, () => act.Copy(j.LogTail));
         if (j.Tab.Length > 0) TextLink("jumpjob", "Go to tab", ref bx, y, () => act.Jump(s)); else if (j.Window != 0) TextLink("jumpjob", "Go to window", ref bx, y, () => act.Jump(s));
         TextLink("dismiss", "Dismiss", ref bx, y, () => { j.Seen = true; hub.Touch(); });
     }
 
+    string _sureId = ""; double _sureUntil;
     void TextLink(string id, string label, ref float x, float y, Action click)
     {
         var f = new Font(Face.Text, 12, FontWeight.SemiBold);
